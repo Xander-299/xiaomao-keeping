@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:yanxin/core/platform/app_info.dart';
 import 'package:yanxin/core/theme/tokens.dart';
 import 'package:yanxin/core/theme/toon.dart';
 import 'package:yanxin/data/providers/book_providers.dart';
@@ -151,12 +152,14 @@ class _Head extends StatelessWidget {
 }
 
 /// 品牌提示卡（原型 `.card` + `--brand-tint`）。
-class _BrandTip extends StatelessWidget {
+class _BrandTip extends ConsumerWidget {
   const _BrandTip();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final ToonPalette p = context.toon;
+    // 版本号来自安装包本身（pubspec → manifest），不再硬编码；读不到就不显示。
+    final String? version = ref.watch(appVersionProvider).value?.name;
     return ToonCard(
       color: p.brandTint,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
@@ -174,15 +177,15 @@ class _BrandTip extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              Text(
-                // 与 pubspec.yaml 的 version 对齐（0.8.12+2012）；改版本号时记得同步这里
-                'v0.8.12',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: p.brandDeep,
+              if (version != null)
+                Text(
+                  'v$version',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: p.brandDeep,
+                  ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 6),

@@ -1,6 +1,7 @@
 package com.teacodeman.yanxin
 
 import android.content.Intent
+import com.teacodeman.yanxin.appinfo.AppInfoChannel
 import com.teacodeman.yanxin.autobook.AutoBookChannel
 import com.teacodeman.yanxin.autobook.AutoBookNotifier
 import com.teacodeman.yanxin.autobook.AutoBookQueue
@@ -29,6 +30,7 @@ class MainActivity : FlutterActivity() {
     private var ocrChannel: OcrChannel? = null
     private var secureStoreChannel: SecureStoreChannel? = null
     private var networkChannel: NetworkChannel? = null
+    private var appInfoChannel: AppInfoChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -51,6 +53,11 @@ class MainActivity : FlutterActivity() {
         network.attach(flutterEngine.dartExecutor.binaryMessenger)
         networkChannel = network
 
+        // 版本号（2026-12-01）：「我的」页不再硬编码 v0.8.12
+        val appInfo = AppInfoChannel(this)
+        appInfo.attach(flutterEngine.dartExecutor.binaryMessenger)
+        appInfoChannel = appInfo
+
         // 冷启动带进来的 intent（分享 / 通知按钮）在这里处理 —— 通道已就绪
         handleAutoBookIntent(intent)
     }
@@ -70,6 +77,8 @@ class MainActivity : FlutterActivity() {
         secureStoreChannel = null
         networkChannel?.detach()
         networkChannel = null
+        appInfoChannel?.detach()
+        appInfoChannel = null
         super.onDestroy()
     }
 
