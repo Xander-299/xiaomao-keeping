@@ -146,6 +146,32 @@ def jpeg_width(path: Path) -> int | None:
     return None
 
 
+
+def ensure_shots(docs: Path) -> None:
+    """缺 270w/WebP 变体时自动跑 tool/gen_shots.js（依赖 sharp，装不上就提示手动跑）。"""
+    shots = docs / "shots"
+    if not shots.is_dir():
+        return
+    mains = [f for f in shots.glob("*.jpg") if not f.stem.endswith("-270")]
+    missing = [
+        f
+        for f in mains
+        for suffix in ("-270.jpg", ".webp", "-270.webp")
+        if not (shots / (f.stem + suffix)).exists()
+    ]
+    if not missing:
+        return
+    node = shutil.which("node") or "/home/panda/.nvm/versions/node/v26.12.1/bin/node"
+    if node and Path(node).exists():
+        print(f"  缺 {len(missing)} 个截图变体，正在生成…")
+        subprocess.run([node, str(ROOT / "tool" / "gen_shots.js")], check=False)
+    if any(not (shots / (f.stem + s)).exists() for f in mains for s in ("-270.jpg", ".webp", "-270.webp")):
+        sys.exit(
+            "✗ 截图变体缺失且自动生成失败。手动执行：\n"
+            "  cd build/tmp/imgtool && npm i sharp --registry=https://registry.npmmirror.com\n"
+            "  node tool/gen_shots.js"
+        )
+
 def check_shots(shots_dir: Path) -> None:
     """截图规格检查：540 宽主图 + 270w/WebP 伴生文件齐全。
 
@@ -203,6 +229,7 @@ def main() -> None:
         if src.exists():
             shutil.copy2(src, out / name)
     if (DOCS / "shots").is_dir():
+        ensure_shots(DOCS)
         shutil.copytree(DOCS / "shots", out / "shots")
         check_shots(out / "shots")
 
