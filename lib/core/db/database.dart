@@ -1,4 +1,4 @@
-/// drift 数据库入口（schema **v5**）。
+/// drift 数据库入口（schema **v8**）。
 ///
 /// 版本号由 drift 托管（写进 `PRAGMA user_version`）；`schema_meta` 表保留
 /// 用于 KV 持久化（如 active_book_id），与旧栈 DDL 一致（ADR-8）。
@@ -20,6 +20,7 @@ import 'schema_v4.dart';
 import 'schema_v5.dart';
 import 'schema_v6.dart';
 import 'schema_v7.dart';
+import 'schema_v8.dart';
 import 'tables.dart';
 
 part 'database.g.dart';
@@ -33,13 +34,15 @@ part 'database.g.dart';
     Transactions,
     Budgets,
     SyncConflicts,
+    RecurringRules,
+    RecurringOccurrences,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -66,6 +69,10 @@ class AppDatabase extends _$AppDatabase {
           }
           // v7：预算唯一索引按「总预算 / 分类预算」拆成两条。
           for (final sql in kSchemaV7Indexes) {
+            await customStatement(sql);
+          }
+          // v8：周期账单两张表由 createAll 建好，只差索引。
+          for (final sql in kSchemaV8Indexes) {
             await customStatement(sql);
           }
         },
@@ -124,8 +131,29 @@ class AppDatabase extends _$AppDatabase {
               await customStatement(sql);
             }
           }
+          if (from < 8) {
+            // v8：只加表 + 索引（F7.23 周期账单）。老表一个字节都不动。
+            if (!await _tableExists('recurring_rules')) {
+              await m.createTable(recurringRules);
+            }
+            if (!await _tableExists('recurring_occurrences')) {
+              await m.createTable(recurringOccurrences);
+            }
+            for (final sql in kSchemaV8Indexes) {
+              await customStatement(sql);
+            }
+          }
         },
       );
+
+  /// 查某表是否已存在（防御半迁移态：建表成功但索引失败后重试）。
+  Future<bool> _tableExists(String table) async {
+    final rows = await customSelect(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+      variables: <Variable<Object>>[Variable<String>(table)],
+    ).get();
+    return rows.isNotEmpty;
+  }
 
   /// 查某表是否已有某列（PRAGMA table_info）。
   Future<bool> _columnExists(String table, String column) async {
