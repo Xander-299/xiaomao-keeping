@@ -150,7 +150,7 @@ class HomePage extends ConsumerWidget {
   }
 }
 
-/// 顶部栏：左侧账本名（点开抽屉）+ 右侧搜索 / 报表（占位）/ 统计。
+/// 顶部栏：左侧账本名（点开抽屉）+ 右侧搜索 / 报表 / 统计。
 class _Header extends StatelessWidget {
   const _Header({required this.bookName});
 

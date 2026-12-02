@@ -285,7 +285,7 @@ class _MonthBlock extends StatelessWidget {
   }
 }
 
-/// 顶部栏：左侧侧面栏（抽屉）+ 中间年月（点开月份选择子页）+ 报表(建设中) + 统计。
+/// 顶部栏：左侧侧面栏（抽屉）+ 中间年月（点开月份选择子页）+ 报表 + 统计。
 ///
 /// 日历页 header 用的是原型 `.hdr`（不是 `.appbar`），所以图标是**带框**的。
 class _HeaderBody extends ConsumerWidget {

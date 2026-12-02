@@ -381,12 +381,9 @@ int _overdueDays(String dueDate) {
 
 String _nextText(RecurringRuleRow rule) {
   final RecurrenceSpec spec = RecurrenceSpec.fromRow(rule);
-  for (int i = 0; i < 400; i++) {
-    final String? d = occurrenceDate(spec, i);
-    if (d == null) return '规则不完整';
-    if (d.compareTo(dateKey(DateTime.now())) >= 0) return '下次 $d';
-  }
-  return '下次 —';
+  final String? d = nextDueOnOrAfter(spec, dateKey(DateTime.now()));
+  if (d == null) return '规则不完整';
+  return '下次 $d';
 }
 
 String _cadenceText(RecurringRuleRow rule) {

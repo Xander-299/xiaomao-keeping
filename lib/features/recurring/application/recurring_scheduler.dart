@@ -62,19 +62,21 @@ class RecurringScheduler {
         if (last == null || o.dueDate.compareTo(last) > 0) last = o.dueDate;
       }
 
-      final List<String> due = dueDatesAfter(
+      // 只取最近一期：更早的留给界面展示「N 期未处理」，不自动灌进流水。
+      // 直接算「不晚于今天的最近一期」，不再从第 0 期数 400 期 ——
+      // every_n 规则放久了会超过 400 期，旧写法会生成一年前的那一期。
+      final String? latest = latestDueOnOrBefore(
         RecurrenceSpec.fromRow(rule),
-        last,
         today,
       );
-      if (due.isEmpty) continue;
+      if (latest == null) continue;
+      if (last != null && latest.compareTo(last) <= 0) continue;
 
-      // 只取最近一期：更早的留给界面展示「N 期未处理」，不自动灌进流水。
       final RecurringOccurrenceRow occ = await repo.insertOccurrence(
         OccurrenceDraft(
           ruleId: rule.id,
           bookId: rule.bookId,
-          dueDate: due.last,
+          dueDate: latest,
           type: rule.type,
           amountCents: rule.amountCents,
           categoryId: rule.categoryId,
@@ -110,20 +112,33 @@ class RecurringScheduler {
     for (final RecurringRuleRow rule in rules) {
       if (rule.paused) continue;
       final RecurrenceSpec spec = RecurrenceSpec.fromRow(rule);
-      for (int i = 0; i < 400; i++) {
-        final String? d = occurrenceDate(spec, i);
+
+      // 先找「今天或以后」的最近一期；若今天这期的提醒时间已过，
+      // 再从明天找下一期（与旧实现「跳过已过时间点」的口径一致）。
+      String cursor = dateKey(now);
+      String? due;
+      DateTime? at;
+      for (int attempt = 0; attempt < 2; attempt++) {
+        final String? d = nextDueOnOrAfter(spec, cursor);
         if (d == null) break;
-        final DateTime at = _withReminderTime(d, rule.reminderTime);
-        if (at.isBefore(now)) continue;
-        if (best == null || at.isBefore(best.at)) {
-          best = ReminderPlan(
-            atMs: at.millisecondsSinceEpoch,
-            dueDate: d,
-            title: _titleOf(rule),
-            body: '今天到期 · ${_amountText(rule)}',
-          );
+        final DateTime candidate = _withReminderTime(d, rule.reminderTime);
+        if (!candidate.isBefore(now)) {
+          due = d;
+          at = candidate;
+          break;
         }
-        break; // 这条规则的最近一期找到了，后面的不用看
+        cursor = dateKey(DateTime(now.year, now.month, now.day)
+            .add(const Duration(days: 1)));
+      }
+      if (due == null || at == null) continue;
+
+      if (best == null || at.isBefore(best.at)) {
+        best = ReminderPlan(
+          atMs: at.millisecondsSinceEpoch,
+          dueDate: due,
+          title: _titleOf(rule),
+          body: '今天到期 · ${_amountText(rule)}',
+        );
       }
     }
 

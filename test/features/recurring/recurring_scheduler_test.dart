@@ -179,4 +179,59 @@ void main() {
     expect(plan, isNull);
     expect(notifier.cancelled, 1);
   });
+
+  test('规则放久超过 400 期：补跑仍生成最近一期，而不是一年前那期', () async {
+    final r = await repo.createRule(
+      bookId: bookId,
+      type: 'expense',
+      amountCents: 1000,
+      cadence: 'every_n',
+      everyNDays: 1,
+      firstDueDate: '2020-01-01',
+      categoryId: categoryId,
+      accountId: accountId,
+      reminderTime: '09:00',
+    );
+
+    expect(await scheduler.catchUp(bookId), 1);
+    final occ = (await repo.occurrencesOfRule(r.id)).single;
+    expect(occ.dueDate, '2027-02-10'); // 今天；不是 2021 年那期
+  });
+
+  test('规则放久超过 400 期：提醒仍能排到今天 09:00', () async {
+    await repo.createRule(
+      bookId: bookId,
+      type: 'expense',
+      amountCents: 1000,
+      cadence: 'every_n',
+      everyNDays: 1,
+      firstDueDate: '2020-01-01',
+      categoryId: categoryId,
+      accountId: accountId,
+      reminderTime: '09:00',
+    );
+
+    final plan = await scheduler.reschedule(bookId);
+    expect(plan, isNotNull);
+    expect(plan!.dueDate, '2027-02-10');
+    expect(plan.at.hour, 9);
+  });
+
+  test('每 N 天：今天提醒时间已过 → 从明天找下一期', () async {
+    now = DateTime(2027, 2, 10, 12);
+    await repo.createRule(
+      bookId: bookId,
+      type: 'expense',
+      amountCents: 1000,
+      cadence: 'every_n',
+      everyNDays: 1,
+      firstDueDate: '2020-01-01',
+      categoryId: categoryId,
+      accountId: accountId,
+      reminderTime: '09:00',
+    );
+
+    final plan = await scheduler.reschedule(bookId);
+    expect(plan!.dueDate, '2027-02-11');
+  });
 }
