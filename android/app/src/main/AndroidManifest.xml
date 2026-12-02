@@ -93,6 +93,16 @@
                 <action android:name="android.intent.action.SCREEN_ON" />
             </intent-filter>
         </receiver>
+        <!-- 周期账单提醒（F7.23）：到点弹通知；开机后按记录重排闹钟 -->
+        <receiver
+            android:name=".recurring.RecurringAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.teacodeman.yanxin.recurring.FIRE" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

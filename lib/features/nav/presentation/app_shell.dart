@@ -9,10 +9,13 @@ import 'package:go_router/go_router.dart';
 
 import 'package:yanxin/core/theme/tokens.dart';
 import 'package:yanxin/core/theme/toon.dart';
+import 'package:yanxin/data/providers/book_providers.dart';
 import 'package:yanxin/features/autobook/application/auto_book_controller.dart';
 import 'package:yanxin/features/autobook/application/auto_book_keep_alive.dart';
 import 'package:yanxin/features/ledger/presentation/widgets/book_drawer.dart';
 import 'package:yanxin/features/onboarding/application/onboarding_prompt.dart';
+import 'package:yanxin/features/recurring/application/recurring_providers.dart';
+import 'package:yanxin/features/recurring/application/recurring_scheduler.dart';
 import 'package:yanxin/features/sync/application/sync_trigger.dart';
 
 /// 导航壳：持有抽屉（账本列表）+ 底栏。
@@ -62,6 +65,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
       unawaited(_ensureKeepAlive());
       unawaited(_drainAutoBook());
       unawaited(_autoSync('回前台'));
+      unawaited(_recurring('回前台'));
     }
   }
 
@@ -69,9 +73,27 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
     await _maybeShowOnboarding();
     await _ensureKeepAlive();
     await _drainAutoBook();
+    await _recurring('冷启动');
     // 冷启动：先同步增量，再看要不要补一份全量备份（都静默、都不阻塞）
     await _autoSync('冷启动');
     unawaited(_autoBackup());
+  }
+
+  /// 周期账单（F7.23）：补跑到期的一期 + 重排下一条提醒。
+  ///
+  /// 两个动作都幂等，失败也不该影响任何主流程 —— 提醒只是加强项。
+  Future<void> _recurring(String reason) async {
+    if (!mounted) return;
+    try {
+      final String? bookId = ref.read(currentBookProvider).value?.id;
+      if (bookId == null) return;
+      final RecurringScheduler scheduler =
+          ref.read(recurringSchedulerProvider);
+      await scheduler.catchUp(bookId);
+      await scheduler.reschedule(bookId);
+    } catch (_) {
+      // 静默：周期账单不能阻断冷启动
+    }
   }
 
   /// 自动同步（P6.4b）：是否真的跑交给 [SyncTrigger] 判定；异常一律吞掉。

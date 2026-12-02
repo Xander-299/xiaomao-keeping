@@ -6,6 +6,7 @@ import com.teacodeman.yanxin.autobook.AutoBookChannel
 import com.teacodeman.yanxin.autobook.AutoBookNotifier
 import com.teacodeman.yanxin.autobook.AutoBookQueue
 import com.teacodeman.yanxin.network.NetworkChannel
+import com.teacodeman.yanxin.recurring.RecurringChannel
 import com.teacodeman.yanxin.ocr.OcrChannel
 import com.teacodeman.yanxin.secure.SecureStoreChannel
 import io.flutter.embedding.android.FlutterActivity
@@ -31,6 +32,7 @@ class MainActivity : FlutterActivity() {
     private var secureStoreChannel: SecureStoreChannel? = null
     private var networkChannel: NetworkChannel? = null
     private var appInfoChannel: AppInfoChannel? = null
+    private var recurringChannel: RecurringChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -58,8 +60,23 @@ class MainActivity : FlutterActivity() {
         appInfo.attach(flutterEngine.dartExecutor.binaryMessenger)
         appInfoChannel = appInfo
 
+        // 周期账单提醒（F7.23）：只排闹钟 + 弹通知，业务判断在 Dart
+        val recurring = RecurringChannel(this)
+        recurring.attach(flutterEngine.dartExecutor.binaryMessenger)
+        recurringChannel = recurring
+
         // 冷启动带进来的 intent（分享 / 通知按钮）在这里处理 —— 通道已就绪
         handleAutoBookIntent(intent)
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        // 只关心通知权限：结果回给 Dart，界面据此显示「提醒已开启 / 被拒绝」
+        if (requestCode == 0x7A19) recurringChannel?.onPermissionResult()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -79,6 +96,8 @@ class MainActivity : FlutterActivity() {
         networkChannel = null
         appInfoChannel?.detach()
         appInfoChannel = null
+        recurringChannel?.detach()
+        recurringChannel = null
         super.onDestroy()
     }
 
