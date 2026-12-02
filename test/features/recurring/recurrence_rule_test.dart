@@ -1,0 +1,139 @@
+/// 周期规则纯函数测试（F7.23）：月底、闰年、每周、每 N 天、补跑区间。
+library;
+
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:yanxin/features/recurring/application/recurrence_rule.dart';
+
+void main() {
+  group('每月同日', () {
+    const RecurrenceSpec spec = RecurrenceSpec(
+      cadence: 'monthly',
+      firstDueDate: '2026-01-31',
+      monthDay: 31,
+    );
+
+    test('31 号遇小月顺延到当月最后一天，不会跳月', () {
+      expect(occurrenceDate(spec, 0), '2026-01-31');
+      expect(occurrenceDate(spec, 1), '2026-02-28'); // 2026 平年
+      expect(occurrenceDate(spec, 2), '2026-03-31');
+      expect(occurrenceDate(spec, 3), '2026-04-30');
+      expect(occurrenceDate(spec, 4), '2026-05-31');
+    });
+
+    test('跨年', () {
+      const RecurrenceSpec s =
+          RecurrenceSpec(cadence: 'monthly', firstDueDate: '2026-12-05', monthDay: 5);
+      expect(occurrenceDate(s, 1), '2027-01-05');
+      expect(occurrenceDate(s, 12), '2027-12-05');
+    });
+  });
+
+  group('每年', () {
+    test('2-29 在平年顺延到 2-28，闰年回到 2-29', () {
+      const RecurrenceSpec spec = RecurrenceSpec(
+        cadence: 'yearly',
+        firstDueDate: '2024-02-29',
+        yearlyMonth: 2,
+        monthDay: 29,
+      );
+      expect(occurrenceDate(spec, 0), '2024-02-29');
+      expect(occurrenceDate(spec, 1), '2025-02-28');
+      expect(occurrenceDate(spec, 2), '2026-02-28');
+      expect(occurrenceDate(spec, 3), '2027-02-28');
+      expect(occurrenceDate(spec, 4), '2028-02-29');
+    });
+  });
+
+  group('每周', () {
+    test('从首次到期日所在周起，按指定星期几', () {
+      // 2026-12-02 是周三
+      const RecurrenceSpec monday = RecurrenceSpec(
+        cadence: 'weekly',
+        firstDueDate: '2026-12-02',
+        weeklyDay: 1,
+      );
+      expect(occurrenceDate(monday, 0), '2026-12-07');
+      expect(occurrenceDate(monday, 1), '2026-12-14');
+
+      const RecurrenceSpec wednesday = RecurrenceSpec(
+        cadence: 'weekly',
+        firstDueDate: '2026-12-02',
+        weeklyDay: 3,
+      );
+      expect(occurrenceDate(wednesday, 0), '2026-12-02');
+    });
+  });
+
+  group('每 N 天', () {
+    test('以首次到期日为锚点严格步进', () {
+      const RecurrenceSpec spec = RecurrenceSpec(
+        cadence: 'every_n',
+        firstDueDate: '2026-12-05',
+        everyNDays: 14,
+      );
+      expect(occurrenceDate(spec, 0), '2026-12-05');
+      expect(occurrenceDate(spec, 1), '2026-12-19');
+      expect(occurrenceDate(spec, 2), '2027-01-02');
+    });
+
+    test('N 非法时返回 null（不崩）', () {
+      const RecurrenceSpec spec =
+          RecurrenceSpec(cadence: 'every_n', firstDueDate: '2026-12-05');
+      expect(occurrenceDate(spec, 0), isNull);
+    });
+  });
+
+  group('最近一期', () {
+    const RecurrenceSpec spec =
+        RecurrenceSpec(cadence: 'monthly', firstDueDate: '2026-11-05', monthDay: 5);
+
+    test('今天在到期日之后 → 本月这一期', () {
+      expect(latestDueOnOrBefore(spec, '2026-12-20'), '2026-12-05');
+    });
+
+    test('今天在到期日之前 → 上月这一期', () {
+      expect(latestDueOnOrBefore(spec, '2026-12-04'), '2026-11-05');
+    });
+
+    test('还没到首次到期日 → null', () {
+      expect(latestDueOnOrBefore(spec, '2026-11-04'), isNull);
+    });
+
+    test('31 号规则：2 月底查到 2 月 28', () {
+      const RecurrenceSpec s =
+          RecurrenceSpec(cadence: 'monthly', firstDueDate: '2026-01-31', monthDay: 31);
+      expect(latestDueOnOrBefore(s, '2026-02-28'), '2026-02-28');
+      expect(latestDueOnOrBefore(s, '2026-02-27'), '2026-01-31');
+    });
+  });
+
+  group('补跑区间', () {
+    const RecurrenceSpec spec =
+        RecurrenceSpec(cadence: 'monthly', firstDueDate: '2026-11-05', monthDay: 5);
+
+    test('从上次生成之后到今天就到期日', () {
+      expect(
+        dueDatesAfter(spec, '2026-11-05', '2027-02-10'),
+        <String>['2026-12-05', '2027-01-05', '2027-02-05'],
+      );
+    });
+
+    test('generatedThrough 为 null → 从首期开始', () {
+      expect(
+        dueDatesAfter(spec, null, '2026-12-31'),
+        <String>['2026-11-05', '2026-12-05'],
+      );
+    });
+
+    test('今天早于首期 → 空', () {
+      expect(dueDatesAfter(spec, null, '2026-11-01'), isEmpty);
+    });
+  });
+
+  test('dateKey / parseDateKey 往返一致', () {
+    expect(dateKey(DateTime(2026, 1, 5)), '2026-01-05');
+    final DateTime d = parseDateKey('2026-01-05');
+    expect(<int>[d.year, d.month, d.day, d.hour], <int>[2026, 1, 5, 12]);
+  });
+}
