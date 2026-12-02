@@ -261,3 +261,135 @@ class SyncConflicts extends Table {
   @override
   Set<Column> get primaryKey => {id};
 }
+
+/// 周期账单的**规则**（F7.23）。
+///
+/// 一条规则描述「每月 5 号房租 1500」「每周三 健身 99」这类重复账，
+/// 本身不是流水；到期由 `RecurringOccurrences` 承载，确认后才写进 `Transactions`。
+///
+/// 为什么单独建表而不是给流水加「重复」字段：周期项有独立生命周期
+/// （暂停/删除/下一次到期），塞进流水会让统计、指纹去重、同步语义全变味。
+@DataClassName('RecurringRuleRow')
+class RecurringRules extends Table {
+  /// 客户端 UUID（与其它业务表同构）。
+  TextColumn get id => text()();
+
+  TextColumn get bookId => text()();
+
+  /// expense | income（v1 不支持 transfer：转账没有「每月重复」语义）。
+  TextColumn get type => text()();
+
+  /// 模板金额（分），恒为正；生成 occurrence 时作为快照/预填值。
+  IntColumn get amountCents => integer()();
+
+  /// 为 null 时表示「未指定分类」，确认时由界面兜底。
+  TextColumn get categoryId => text().nullable()();
+
+  /// 为 null 时用账本的默认账户（生成时决定，不在规则里写死）。
+  TextColumn get accountId => text().nullable()();
+
+  TextColumn get note => text().withDefault(const Constant(''))();
+
+  /// monthly | weekly | yearly | every_n
+  TextColumn get cadence => text()();
+
+  /// weekly 用：1=周一 … 7=周日（ISO）。
+  IntColumn get weeklyDay => integer().nullable()();
+
+  /// monthly / yearly 用：1–31；小月与 2 月按「顺延到当月最后一天」处理。
+  IntColumn get monthDay => integer().nullable()();
+
+  /// yearly 用：1–12。
+  IntColumn get yearlyMonth => integer().nullable()();
+
+  /// every_n 用：间隔天数（>0），锚点是 `firstDueDate`。
+  IntColumn get everyNDays => integer().nullable()();
+
+  /// 首次到期日 `YYYY-MM-DD`（本地日历日，字符串便于字典序比较）。
+  TextColumn get firstDueDate => text()();
+
+  /// 提醒时间 `HH:mm`（默认 09:00）。只影响通知时刻，不参与到期判定。
+  TextColumn get reminderTime => text().withDefault(const Constant('09:00'))();
+
+  /// true = 到期自动落账（不经过待确认）；false = 只生成待确认。
+  BoolColumn get autoGenerate => boolean().withDefault(const Constant(false))();
+
+  /// 暂停：不再生成新的一期，但历史与待确认保留。
+  BoolColumn get paused => boolean().withDefault(const Constant(false))();
+
+  TextColumn get ownerId => text().nullable()();
+
+  IntColumn get createdAt => integer()();
+
+  IntColumn get updatedAt => integer()();
+
+  IntColumn get deletedAt => integer().nullable()();
+
+  IntColumn get dirty => integer().withDefault(const Constant(1))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => <String>[
+        'CHECK (amount_cents > 0)',
+        "CHECK (cadence IN ('monthly','weekly','yearly','every_n'))",
+        "CHECK (type IN ('expense','income'))",
+      ];
+}
+
+/// 周期账单的**某一期**（F7.23）。
+///
+/// 生成时把规则的金额/分类/账户/备注**拍成快照**：之后改模板不会回头改待确认的那期
+/// （用户在前端看到的是「这期该付多少」，不该因为改模板而静默变化）。
+///
+/// 状态只有三种：`pending` 待确认 / `confirmed` 已入账 / `skipped` 跳过。
+/// 「逾期 N 天」不落库，由 `dueDate` 与今天现算 —— 多存一个状态就多一处不一致。
+@DataClassName('RecurringOccurrenceRow')
+class RecurringOccurrences extends Table {
+  TextColumn get id => text()();
+
+  TextColumn get ruleId => text()();
+
+  /// 冗余 bookId：按账本查待确认时不必 join 规则表。
+  TextColumn get bookId => text()();
+
+  /// 到期日 `YYYY-MM-DD`（本地日历日）。
+  TextColumn get dueDate => text()();
+
+  /// 以下五个字段是生成时的快照。
+  TextColumn get type => text()();
+
+  IntColumn get amountCents => integer()();
+
+  TextColumn get categoryId => text().nullable()();
+
+  TextColumn get accountId => text().nullable()();
+
+  TextColumn get note => text().withDefault(const Constant(''))();
+
+  /// pending | confirmed | skipped
+  TextColumn get status => text()();
+
+  /// 确认后写出的流水 id（skipped 时为 null）。
+  TextColumn get txId => text().nullable()();
+
+  TextColumn get ownerId => text().nullable()();
+
+  IntColumn get createdAt => integer()();
+
+  IntColumn get updatedAt => integer()();
+
+  IntColumn get deletedAt => integer().nullable()();
+
+  IntColumn get dirty => integer().withDefault(const Constant(1))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  List<String> get customConstraints => <String>[
+        'CHECK (amount_cents > 0)',
+        "CHECK (status IN ('pending','confirmed','skipped'))",
+      ];
+}

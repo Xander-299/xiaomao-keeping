@@ -7,6 +7,7 @@ import 'package:yanxin/core/db/schema_v1.dart';
 import 'package:yanxin/core/db/schema_v2.dart';
 import 'package:yanxin/core/db/schema_v5.dart';
 import 'package:yanxin/core/db/schema_v7.dart';
+import 'package:yanxin/core/db/schema_v8.dart';
 import 'package:yanxin/data/repositories/account_repository.dart';
 import 'package:yanxin/data/repositories/budget_repository.dart';
 
@@ -113,9 +114,9 @@ void main() {
       await insert('g4', 1); // 已删的可以有任意多条
     });
 
-    test('schemaVersion 落库为 6（PRAGMA user_version）', () async {
+    test('schemaVersion 落库为 8（PRAGMA user_version）', () async {
       final row = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(row.read<int>('user_version'), 7);
+      expect(row.read<int>('user_version'), 8);
     });
 
     test('建表/建索引 DDL 幂等：重复执行不报错且版本不变', () async {
@@ -124,11 +125,12 @@ void main() {
         ...kSchemaV2Indexes,
         ...kSchemaV5Indexes,
         ...kSchemaV7Indexes,
+        ...kSchemaV8Indexes,
       ]) {
         await db.customStatement(sql);
       }
       final row = await db.customSelect('PRAGMA user_version').getSingle();
-      expect(row.read<int>('user_version'), 7);
+      expect(row.read<int>('user_version'), 8);
     });
 
     test('指纹部分唯一索引：同账本重复冲突，跨账本允许', () async {
@@ -245,7 +247,7 @@ void main() {
       );
       final int after = (await v2.customSelect('PRAGMA user_version').getSingle())
           .read<int>('user_version');
-      expect(after, 7); // 一次走完 1→2→3→4→5→6→7 六条迁移
+      expect(after, 8); // 一次走完 1→2→3→4→5→6→7→8 七条迁移
 
       // 老数据仍在
       final book = await v2
@@ -301,7 +303,7 @@ void main() {
 
       final int after = (await v3.customSelect('PRAGMA user_version').getSingle())
           .read<int>('user_version');
-      expect(after, 7);
+      expect(after, 8);
 
       // 既有行数据不丢，且新列落默认空串（= 跟随类型）
       final row = await v3
@@ -357,7 +359,7 @@ void main() {
 
       final int after = (await v5.customSelect('PRAGMA user_version').getSingle())
           .read<int>('user_version');
-      expect(after, 7);
+      expect(after, 8);
 
       final index = await v5
           .customSelect(
