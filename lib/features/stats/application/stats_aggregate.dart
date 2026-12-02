@@ -94,6 +94,23 @@ List<CategorySlice> categoryBreakdown(
   ];
 }
 
+/// 固定支出占比（F7.23）：`source='recurring'` 的流水占同方向总支出的比例。
+///
+/// 只算**已确认入账**的周期项 —— 待确认的期不进统计（口径见 SPEC-F7.23 §1）。
+({int cents, double ratio}) recurringShare(
+  List<TxRow> items, {
+  String type = 'expense',
+}) {
+  int all = 0;
+  int recurring = 0;
+  for (final TxRow t in items) {
+    if (t.type != type) continue;
+    all += t.amountCents;
+    if (t.source == 'recurring') recurring += t.amountCents;
+  }
+  return (cents: recurring, ratio: all == 0 ? 0 : recurring / all);
+}
+
 /// 趋势区间的起止毫秒（左闭右开 [start, end)），含 [year]-[month] 当月、往前 [months] 个月。
 ///
 /// 例：2026-02、months=6 → 2025-09-01 .. 2026-03-01。

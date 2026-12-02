@@ -267,8 +267,10 @@ void main() {
         'categories',
         'transactions',
         'budgets',
+        'recurringRules',
+        'recurringOccurrences',
       ]);
-      expect(m['schemaVersion'], 2);
+      expect(m['schemaVersion'], 3);
       expect(m['book'], isA<Map<String, Object?>>());
       expect((m['book']! as Map<String, Object?>)['name'], '默认账本');
       expect((m['accounts']! as List<Object?>).length, 2);

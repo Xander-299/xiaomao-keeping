@@ -175,6 +175,10 @@ class _ConflictCard extends ConsumerWidget {
         return payload['name'] is String ? '${payload['name']}' : '账户';
       case 'category':
         return payload['name'] is String ? '${payload['name']}' : '分类';
+      case 'recurring_rule':
+        return '周期账单规则';
+      case 'recurring_occurrence':
+        return '周期账单某一期';
       case 'budget':
         return '预算 ${payload['period'] ?? ''}'.trim();
       case 'book':

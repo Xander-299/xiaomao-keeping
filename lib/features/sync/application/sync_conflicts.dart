@@ -186,6 +186,23 @@ Future<bool> restoreConflictRows(
                     dirty: const Value(1),
                   ),
             );
+      case 'recurring_rule':
+        final RecurringRuleRow row = RecurringRuleRow.fromJson(payload);
+        await db.into(db.recurringRules).insertOnConflictUpdate(
+              row.toCompanion(false).copyWith(
+                    updatedAt: Value(now),
+                    dirty: const Value(1),
+                  ),
+            );
+      case 'recurring_occurrence':
+        final RecurringOccurrenceRow row =
+            RecurringOccurrenceRow.fromJson(payload);
+        await db.into(db.recurringOccurrences).insertOnConflictUpdate(
+              row.toCompanion(false).copyWith(
+                    updatedAt: Value(now),
+                    dirty: const Value(1),
+                  ),
+            );
       case 'setting':
         await applyBackupSettings(meta, payload);
         await markSettingsDirty(meta);

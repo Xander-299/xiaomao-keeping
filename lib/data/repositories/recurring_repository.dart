@@ -275,6 +275,15 @@ class RecurringRepository {
     return row.read(count) ?? 0;
   }
 
+  /// 某账本的全部期（含已确认/跳过），导出与同步用。
+  Future<List<RecurringOccurrenceRow>> listOccurrences(String bookId) =>
+      (_db.select(_db.recurringOccurrences)
+            ..where((t) => t.bookId.equals(bookId) & t.deletedAt.isNull())
+            ..orderBy(<OrderClauseGenerator<$RecurringOccurrencesTable>>[
+              (t) => OrderingTerm(expression: t.dueDate),
+            ]))
+          .get();
+
   Future<List<RecurringOccurrenceRow>> occurrencesOfRule(String ruleId) =>
       (_db.select(_db.recurringOccurrences)
             ..where((t) => t.ruleId.equals(ruleId) & t.deletedAt.isNull())

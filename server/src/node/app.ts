@@ -105,6 +105,9 @@ const SYNC_ENTITIES = new Set([
   'category',
   'transaction',
   'budget',
+  // 周期账单（F7.23）：规则与某一期都要能跨设备
+  'recurring_rule',
+  'recurring_occurrence',
   // 设置项（P6.4b）：bookId / id 都是 'global' 哨兵值，payload 是白名单三键的 JSON。
   'setting',
 ]);
