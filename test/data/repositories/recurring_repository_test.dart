@@ -137,6 +137,42 @@ void main() {
     expect(occ.amountCents, 150000);
   });
 
+  test('编辑：replaceRecurrence 清掉旧周期字段，其它字段照改', () async {
+    final r = await newRule(cadence: 'monthly', monthDay: 5);
+    await repo.updateRule(
+      r.id,
+      type: 'income',
+      amountCents: 123400,
+      cadence: 'weekly',
+      weeklyDay: 3,
+      replaceRecurrence: true,
+      note: '改成周结',
+      reminderTime: '08:30',
+    );
+    final after = (await repo.findRule(r.id))!;
+    expect(after.type, 'income');
+    expect(after.amountCents, 123400);
+    expect(after.cadence, 'weekly');
+    expect(after.weeklyDay, 3);
+    expect(after.monthDay, isNull);
+    expect(after.yearlyMonth, isNull);
+    expect(after.everyNDays, isNull);
+    expect(after.note, '改成周结');
+    expect(after.reminderTime, '08:30');
+  });
+
+  test('ensureOccurrenceForDate：按当前规则拍快照，重复调用幂等', () async {
+    final r = await newRule();
+    await repo.updateRule(r.id, amountCents: 88800, note: '新备注');
+    final rule = (await repo.findRule(r.id))!;
+    final first = await repo.ensureOccurrenceForDate(rule, '2026-12-05');
+    expect(first.amountCents, 88800);
+    expect(first.note, '新备注');
+    final second = await repo.ensureOccurrenceForDate(rule, '2026-12-05');
+    expect(second.id, first.id);
+    expect((await repo.occurrencesOfRule(r.id)).length, 1);
+  });
+
   test('确认：写出流水（source=recurring）并把该期标为 confirmed', () async {
     final r = await newRule();
     final occ = await repo.insertOccurrence(

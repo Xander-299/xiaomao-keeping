@@ -15,6 +15,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:yanxin/core/db/database.dart';
 import 'package:yanxin/core/theme/palette.dart';
 import 'package:yanxin/core/theme/theme_mode.dart';
 import 'package:yanxin/core/theme/theme_seed.dart';
@@ -34,6 +35,7 @@ import 'package:yanxin/features/nav/presentation/app_shell.dart';
 import 'package:yanxin/features/onboarding/presentation/onboarding_page.dart';
 import 'package:yanxin/features/profile/presentation/profile_page.dart';
 import 'package:yanxin/features/record/presentation/record_page.dart';
+import 'package:yanxin/features/recurring/presentation/recurring_detail_page.dart';
 import 'package:yanxin/features/recurring/presentation/recurring_edit_page.dart';
 import 'package:yanxin/features/recurring/presentation/recurring_page.dart';
 import 'package:yanxin/features/reports/application/reports_controller.dart';
@@ -112,7 +114,17 @@ class _YanxinAppState extends ConsumerState<YanxinApp> {
       ),
       GoRoute(
         path: '/recurring/edit',
-        builder: (_, _) => const RecurringEditPage(),
+        builder: (_, GoRouterState state) => RecurringEditPage(
+          rule: state.extra is RecurringRuleRow
+              ? state.extra as RecurringRuleRow
+              : null,
+        ),
+      ),
+      GoRoute(
+        path: '/recurring/detail/:id',
+        builder: (_, GoRouterState state) => RecurringDetailPage(
+          ruleId: state.pathParameters['id']!,
+        ),
       ),
       GoRoute(path: '/import', builder: (_, _) => const ImportPage()),
       // 月份选择：从右侧滑入（滚动），不再用 Material 默认的淡入/缩放。

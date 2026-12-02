@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 
 /// 提醒能力的抽象（可替换，便于测试）。
@@ -31,7 +33,13 @@ class MethodChannelRecurringNotifier implements RecurringNotifier {
 
   Future<T?> _call<T>(String method, [Map<String, Object?>? args]) async {
     try {
-      return await _resolved.invokeMethod<T>(method, args);
+      // 平台通道没响应时不能让 UI 一直转圈（保存后还要 pop）；
+      // 3 秒拿不到结果就当「不支持」，与 MissingPlugin 同口径。
+      return await _resolved
+          .invokeMethod<T>(method, args)
+          .timeout(const Duration(seconds: 3));
+    } on TimeoutException {
+      return null;
     } on MissingPluginException {
       // 桌面 / 测试环境没有这个通道：当作「不支持」，不阻断任何流程。
       return null;

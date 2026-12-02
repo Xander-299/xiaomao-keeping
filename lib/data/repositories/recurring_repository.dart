@@ -97,6 +97,10 @@ class RecurringRepository {
   }
 
   /// 局部更新：只改传入的字段（null 表示「不动」，要清空用 [clearAccount] 这类显式参数）。
+  ///
+  /// [replaceRecurrence] = true 时把四个周期字段**整体替换**（缺省写 null），
+  /// 供编辑表单改 cadence 时清掉旧字段用 —— 否则 monthly → weekly 后
+  /// `monthDay` 还留在库里，备份/同步会带着无意义的旧值。
   Future<void> updateRule(
     String id, {
     String? type,
@@ -111,13 +115,20 @@ class RecurringRepository {
     int? everyNDays,
     bool? autoGenerate,
     bool? paused,
+    bool replaceRecurrence = false,
     bool clearCategory = false,
     String? categoryId,
     bool clearAccount = false,
     String? accountId,
     int? nowMs,
   }) async {
+    if (amountCents != null && amountCents <= 0) {
+      throw ArgumentError.value(amountCents, 'amountCents', '必须为正');
+    }
     final int now = nowMs ?? DateTime.now().millisecondsSinceEpoch;
+    Value<int?> recurrenceValue(int? v) => replaceRecurrence
+        ? Value<int?>(v)
+        : (v == null ? const Value<int?>.absent() : Value<int?>(v));
     await (_db.update(_db.recurringRules)..where((t) => t.id.equals(id))).write(
       RecurringRulesCompanion(
         type: type == null ? const Value.absent() : Value(type),
@@ -129,11 +140,10 @@ class RecurringRepository {
         note: note == null ? const Value.absent() : Value(note),
         reminderTime:
             reminderTime == null ? const Value.absent() : Value(reminderTime),
-        weeklyDay: weeklyDay == null ? const Value.absent() : Value(weeklyDay),
-        monthDay: monthDay == null ? const Value.absent() : Value(monthDay),
-        yearlyMonth:
-            yearlyMonth == null ? const Value.absent() : Value(yearlyMonth),
-        everyNDays: everyNDays == null ? const Value.absent() : Value(everyNDays),
+        weeklyDay: recurrenceValue(weeklyDay),
+        monthDay: recurrenceValue(monthDay),
+        yearlyMonth: recurrenceValue(yearlyMonth),
+        everyNDays: recurrenceValue(everyNDays),
         autoGenerate:
             autoGenerate == null ? const Value.absent() : Value(autoGenerate),
         paused: paused == null ? const Value.absent() : Value(paused),
@@ -244,6 +254,29 @@ class RecurringRepository {
       (_db.select(_db.recurringOccurrences)
             ..where((t) => t.id.equals(id) & t.deletedAt.isNull()))
           .getSingleOrNull();
+
+  /// 按规则当前值拍一份某一期的快照（不改库）。
+  ///
+  /// 「立即生成一期」「N 期补记」都走它，避免 UI 各自拼一份 draft 漏字段。
+  OccurrenceDraft draftForDueDate(RecurringRuleRow rule, String dueDate) =>
+      OccurrenceDraft(
+        ruleId: rule.id,
+        bookId: rule.bookId,
+        dueDate: dueDate,
+        type: rule.type,
+        amountCents: rule.amountCents,
+        categoryId: rule.categoryId,
+        accountId: rule.accountId,
+        note: rule.note,
+      );
+
+  /// 确保某一期存在（幂等：已有则返回既有行，可能是 pending/confirmed/skipped）。
+  Future<RecurringOccurrenceRow> ensureOccurrenceForDate(
+    RecurringRuleRow rule,
+    String dueDate, {
+    int? nowMs,
+  }) =>
+      insertOccurrence(draftForDueDate(rule, dueDate), nowMs: nowMs);
 
   /// 某账本的待确认期，按到期日升序（最早的在前）。
   Future<List<RecurringOccurrenceRow>> pendingOccurrences(
