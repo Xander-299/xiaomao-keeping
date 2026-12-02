@@ -85,7 +85,9 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
   Future<void> _recurring(String reason) async {
     if (!mounted) return;
     try {
-      final String? bookId = ref.read(currentBookProvider).value?.id;
+      // 冷启动首帧时账本可能还没加载完（value 为 null），这里等一次 future。
+      String? bookId = ref.read(currentBookProvider).value?.id;
+      bookId ??= (await ref.read(currentBookProvider.future))?.id;
       if (bookId == null) return;
       final RecurringScheduler scheduler =
           ref.read(recurringSchedulerProvider);
