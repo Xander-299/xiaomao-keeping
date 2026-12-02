@@ -4,12 +4,12 @@
 
 **账本默认只存在手机里的 Android 记账 App**
 
-默认离线可用 · 云同步可选（建设中） · 无广告 · 无埋点
+默认离线可用 · 云同步可选（自托管） · 无广告 · 无埋点
 
 [![Flutter](https://img.shields.io/badge/Flutter-3.47.2-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)](#)
 [![Offline](https://img.shields.io/badge/%E6%95%B0%E6%8D%AE-100%25%20%E6%9C%AC%E5%9C%B0-FFB627)](#-数据边界)
-[![Tests](https://img.shields.io/badge/tests-740%20passed%20%C2%B7%20CI%20%E5%85%A8%E7%BB%BF-2FC98A)](#-质量门禁)
+[![Tests](https://img.shields.io/badge/tests-1088%20passed%20%C2%B7%206%20skipped-2FC98A)](#-质量门禁)
 
 [**🌐 网页版介绍**](https://xander-299.github.io/xiaomao-keeping/) ·
 [**⬇ 下载 APK**](https://github.com/Xander-299/xiaomao-keeping/releases/latest) ·
@@ -25,9 +25,9 @@
 
 ## 为什么值得看一眼
 
-这是一个**完整版**的个人记账 App（16 个版本、约 1.96 万行 Dart），而不是一个 demo。它回答了两个具体问题：
+这是一个**完整版**的个人记账 App（37 个版本、约 5 万行 Dart），而不是一个 demo。它回答了两个具体问题：
 
-1. **完全不联网的 App 能做到多完整？** 账单导入、自动记账、统计预算、数据导出全部在本地完成，没有一行代码发起网络请求。
+1. **默认本地、按需云同步的 App 能做到多完整？** 账单导入、自动记账、统计预算、数据导出全部在本地完成；云同步默认关闭，登录后才按白名单发请求。
 2. **平台能力不可靠时怎么办？** 国产 ROM 上支付通知「不投递 / 只活 26 秒」，于是把自动记账做成三层采集 + 活性诊断，而不是假装一次回调就能成功。
 
 ---
@@ -61,20 +61,20 @@
 
 | 版本 | 适用设备 | 大小 | 下载 |
 |---|---|---|---|
-| **arm64-v8a**（推荐） | 主流安卓手机（绝大多数） | 39.6 MB | [下载][apk-arm64] |
-| **armeabi-v7a** | 32 位 ARM 老机型 | 34.4 MB | [下载][apk-armv7] |
-| **x86_64** | 模拟器 / Intel 设备 | 41.2 MB | [下载][apk-x64] |
+| **arm64-v8a**（推荐） | 主流安卓手机（绝大多数） | 40.4 MB | [下载][apk-arm64] |
+| **armeabi-v7a** | 32 位 ARM 老机型 | 35.1 MB | [下载][apk-armv7] |
+| **x86_64** | 模拟器 / Intel 设备 | 42.0 MB | [下载][apk-x64] |
 
-- 版本 **0.8.12**（分类级预算：给「餐饮」「餐饮 · 早餐」这类分类单独设月度额度，一级含子分类；三包同版本、同一把正式签名 `CN=yanxin`）
+- 版本 **0.8.20**（周期账单：每月 / 每周 / 每年 / 每 N 天自动生成「待确认」，到期通知、可选自动入账；三包同版本、同一把正式签名 `CN=yanxin`）
   · 最低 **Android 7.0** · 全部包见 [Releases][releases]
 - 按手机架构选一个即可：不确定就选 **arm64-v8a**（近五年的手机都是它）
-- 装好后首次会弹 7 页新手引导；卸载即彻底删除数据（无云端），想留档请先「我的 → 数据导出」
+- 装好后首次会弹 7 页新手引导；卸载即删除本机数据（开了云同步的话，云端副本可在「我的 → 云同步」注销），想留档请先「我的 → 数据导出」
 
 > ⚠️ 未上架任何应用商店。系统提示「未知来源」时，允许**当前这个文件管理器**安装即可。
 
-[apk-arm64]: https://github.com/Xander-299/xiaomao-keeping/releases/download/v0.8.12/yanxin-v0.8.12-arm64-v8a-release.apk
-[apk-armv7]: https://github.com/Xander-299/xiaomao-keeping/releases/download/v0.8.12/yanxin-v0.8.12-armeabi-v7a-release.apk
-[apk-x64]: https://github.com/Xander-299/xiaomao-keeping/releases/download/v0.8.12/yanxin-v0.8.12-x86_64-release.apk
+[apk-arm64]: https://github.com/Xander-299/xiaomao-keeping/releases/download/v0.8.20/yanxin-v0.8.20-arm64-v8a-release.apk
+[apk-armv7]: https://github.com/Xander-299/xiaomao-keeping/releases/download/v0.8.20/yanxin-v0.8.20-armeabi-v7a-release.apk
+[apk-x64]: https://github.com/Xander-299/xiaomao-keeping/releases/download/v0.8.20/yanxin-v0.8.20-x86_64-release.apk
 [releases]: https://github.com/Xander-299/xiaomao-keeping/releases
 
 ---
@@ -94,6 +94,7 @@
 | **统计** | `/stats` | 分类占比圆环 + 近 6 月趋势柱，**自绘 `CustomPainter`，不引图表库** |
 | **报表** | `/reports` | 三档切换：明细 / 分类汇总 / 账户汇总 |
 | **预算** | 首页一行条 | 预算进度与**剩余每日可消费**、超支预警；点条开编辑弹层 |
+| **周期账单** | `/recurring` | 房租 / 会员费等固定支出按**每月 / 每周 / 每年 / 每 N 天**自动生成「待确认」；到期通知、可选自动入账；确认前不进统计与余额 |
 | **资产** | `/assets` | 净资产卡 + 账户列表；账户增改删（**有流水的账户禁删**） |
 | **设置** | `/settings` | 一张「界面外观」卡片进一页：**外观模式（默认浅色）** + **主题色五选一（琥珀排第一）**，选择落 `schema_meta` KV，冷启动沿用 |
 
@@ -258,11 +259,11 @@ flutter build apk --release --target-platform android-arm,android-arm64,android-
 
 | 维度 | 数据 |
 |---|---|
-| 代码量 | Dart **195 个源文件 / 43,492 行**（含 `part`）· Kotlin **11 个文件 / 2,118 行** |
-| 测试 | **104 个测试文件** · 907 处 `test()` / `testWidgets()`（CI 实跑 **978 passed / 6 skipped**） |
-| 迭代 | **379 次提交** · **29 个版本 tag**（`v0.7.1` – `v0.7.17`、`v0.8.1` – `v0.8.12`） |
+| 代码量 | Dart **210 个源文件 / 49,767 行**（含 `part`）· Kotlin **16 个文件 / 2,848 行** |
+| 测试 | **117 个测试文件** · 实际展开 **1088 例**（CI 实跑 **1088 passed / 6 skipped**） |
+| 迭代 | **470+ 次提交** · **37 个版本 tag**（`v0.7.1` – `v0.7.17`、`v0.8.1` – `v0.8.20`） |
 | 验证环境 | MuMu 模拟器 + **Redmi K50 真机**（Android 14 / HyperOS，adb 全包走查）|
-| 性能基线 | 冷启动 **613.8 ms** · 热启动 **82.4 ms** · 常驻 **43.3 MB** · release APK（arm64）**40.9 MB** |
+| 性能基线 | 冷启动 **613.8 ms** · 热启动 **82.4 ms** · 常驻 **43.3 MB** · release APK（arm64）**40.4 MB** |
 
 > 数字取自仓库本身（`git rev-list --count HEAD`、文件行数统计），可复算。
 
@@ -289,10 +290,11 @@ flutter build apk --release --target-platform android-arm,android-arm64,android-
 每次 push 自动跑（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）：
 
 ```
-三个并行 job：
+四个并行 job：
   ① analyze · 生成物同步   build_runner → 生成物新鲜度检查 → flutter analyze
   ② test                   flutter test
   ③ build apk (debug)      JDK 17 + Gradle 缓存 → flutter build apk --debug
+  ④ release · 插件与版本物检  release 构建 → release_preflight.py（核心 .so / 插件数 / 签名指纹）
 ```
 
 **生成物新鲜度**是一条硬检查：`database.g.dart` 是入库的生成物，改了 `tables.dart` 却忘了重跑
@@ -309,7 +311,7 @@ flutter build apk --release --target-platform android-arm,android-arm64,android-
 | [`docs/index.html`](docs/index.html) | 项目落地页（GitHub Pages 同源） |
 | [`tool/README.md`](tool/README.md) | `tool/` 下每个脚本的用途与适用条件 |
 | [`scripts/performance/`](scripts/performance/) | 性能基准脚本 |
-| [`server/`](server/README.md) | 云同步服务端源码（**尚未接入 App**） |
+| [`server/`](server/README.md) | 云同步服务端源码（**已接入 App，可自托管**） |
 
 > 开发过程文档（需求 SPEC、验收报告、走查手册、性能基线、变更日志等）**不随仓库发布**，
 > 只在开发分支/本机维护。
