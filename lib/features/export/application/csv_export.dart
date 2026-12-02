@@ -27,7 +27,7 @@ const String kBillCsvHeader = '日期,类型,金额,分类,账户,备注,来源,
 const String kUtf8Bom = '\uFEFF';
 
 /// 备份 JSON 的 schema 版本，与 drift `AppDatabase.schemaVersion` 对齐。
-const int kBackupSchemaVersion = 2;
+const int kBackupSchemaVersion = 3;
 
 /// 导出文件的统一前缀。
 const String kExportFilePrefix = '小耄记账';
@@ -145,6 +145,9 @@ String buildBackupJson({
   required List<TxRow> transactions,
   required List<BudgetRow> budgets,
   required int exportedAtMs,
+  List<RecurringRuleRow> recurringRules = const <RecurringRuleRow>[],
+  List<RecurringOccurrenceRow> recurringOccurrences =
+      const <RecurringOccurrenceRow>[],
   Map<String, Object?>? settings,
 }) {
   final Map<String, Object?> payload = <String, Object?>{
@@ -159,6 +162,13 @@ String buildBackupJson({
       for (final TxRow t in transactions) _txJson(t),
     ],
     'budgets': <Map<String, Object?>>[for (final BudgetRow b in budgets) _budgetJson(b)],
+    // v3 新增（F7.23）：周期规则与某一期。旧备份没有这两个键 → 恢复时按空处理。
+    'recurringRules': <Map<String, Object?>>[
+      for (final RecurringRuleRow r in recurringRules) r.toJson(),
+    ],
+    'recurringOccurrences': <Map<String, Object?>>[
+      for (final RecurringOccurrenceRow o in recurringOccurrences) o.toJson(),
+    ],
     if (settings != null && settings.isNotEmpty) 'settings': settings,
   };
   return const JsonEncoder.withIndent('  ').convert(payload);

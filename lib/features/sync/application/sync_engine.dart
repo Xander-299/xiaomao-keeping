@@ -405,6 +405,38 @@ class SyncEngine {
       );
     }
 
+    final recurringRules = await (db.select(
+      db.recurringRules,
+    )..where((t) => t.dirty.equals(1) & t.bookId.isIn(bookIds))).get();
+    for (final RecurringRuleRow row in recurringRules) {
+      out.add(
+        SyncChange(
+          bookId: row.bookId,
+          entity: 'recurring_rule',
+          id: row.id,
+          updatedAt: row.updatedAt,
+          deleted: row.deletedAt != null,
+          payload: row.toJson(),
+        ),
+      );
+    }
+
+    final recurringOccurrences = await (db.select(
+      db.recurringOccurrences,
+    )..where((t) => t.dirty.equals(1) & t.bookId.isIn(bookIds))).get();
+    for (final RecurringOccurrenceRow row in recurringOccurrences) {
+      out.add(
+        SyncChange(
+          bookId: row.bookId,
+          entity: 'recurring_occurrence',
+          id: row.id,
+          updatedAt: row.updatedAt,
+          deleted: row.deletedAt != null,
+          payload: row.toJson(),
+        ),
+      );
+    }
+
     // 设置项（P6.4b D4）：白名单三键打包成一条 entity=setting 的变更。
     final SyncChange? setting = await buildSettingsChange(
       _ref.read(appMetaRepositoryProvider),
@@ -460,6 +492,18 @@ class SyncEngine {
             ))
             .write(const BudgetsCompanion(dirty: Value(0)));
         break;
+      case 'recurring_rule':
+        await (db.update(db.recurringRules)..where(
+              (t) => t.id.equals(change.id) & t.updatedAt.equals(change.updatedAt),
+            ))
+            .write(const RecurringRulesCompanion(dirty: Value(0)));
+        break;
+      case 'recurring_occurrence':
+        await (db.update(db.recurringOccurrences)..where(
+              (t) => t.id.equals(change.id) & t.updatedAt.equals(change.updatedAt),
+            ))
+            .write(const RecurringOccurrencesCompanion(dirty: Value(0)));
+        break;
       case kSettingsEntity:
         // 设置没有表行，靠 KV 记「这个时间戳已经推上去过」。
         await markSettingsSynced(
@@ -485,6 +529,10 @@ class SyncEngine {
           return await _applyTransaction(db, change);
         case 'budget':
           return await _applyBudget(db, change);
+        case 'recurring_rule':
+          return await _applyRecurringRule(db, change);
+        case 'recurring_occurrence':
+          return await _applyRecurringOccurrence(db, change);
         case kSettingsEntity:
           final bool applied = await applySettingsChange(
             _ref.read(appMetaRepositoryProvider),
@@ -701,6 +749,84 @@ class SyncEngine {
     await db
         .into(db.budgets)
         .insertOnConflictUpdate(
+          row.toCompanion(false).copyWith(dirty: const Value(0)),
+        );
+    return true;
+  }
+
+  Future<bool> _applyRecurringRule(AppDatabase db, SyncChange change) async {
+    final RecurringRuleRow? existing = await (db.select(
+      db.recurringRules,
+    )..where((t) => t.id.equals(change.id))).getSingleOrNull();
+    if (existing != null && existing.updatedAt > change.updatedAt) return false;
+    if (existing != null && existing.dirty == 1) {
+      await archiveConflict(
+        db,
+        entity: 'recurring_rule',
+        bookId: change.bookId,
+        entityId: change.id,
+        localUpdatedAt: existing.updatedAt,
+        localPayload: existing.toJson(),
+        serverUpdatedAt: change.updatedAt,
+        serverPayload: change.payload,
+      );
+    }
+    if (change.deleted) {
+      if (existing == null) return false;
+      await (db.update(
+        db.recurringRules,
+      )..where((t) => t.id.equals(change.id))).write(
+        RecurringRulesCompanion(
+          deletedAt: Value(change.updatedAt),
+          updatedAt: Value(change.updatedAt),
+          dirty: const Value(0),
+        ),
+      );
+      return true;
+    }
+    final RecurringRuleRow row = RecurringRuleRow.fromJson(change.payload);
+    await db.into(db.recurringRules).insertOnConflictUpdate(
+          row.toCompanion(false).copyWith(dirty: const Value(0)),
+        );
+    return true;
+  }
+
+  Future<bool> _applyRecurringOccurrence(
+    AppDatabase db,
+    SyncChange change,
+  ) async {
+    final RecurringOccurrenceRow? existing = await (db.select(
+      db.recurringOccurrences,
+    )..where((t) => t.id.equals(change.id))).getSingleOrNull();
+    if (existing != null && existing.updatedAt > change.updatedAt) return false;
+    if (existing != null && existing.dirty == 1) {
+      await archiveConflict(
+        db,
+        entity: 'recurring_occurrence',
+        bookId: change.bookId,
+        entityId: change.id,
+        localUpdatedAt: existing.updatedAt,
+        localPayload: existing.toJson(),
+        serverUpdatedAt: change.updatedAt,
+        serverPayload: change.payload,
+      );
+    }
+    if (change.deleted) {
+      if (existing == null) return false;
+      await (db.update(
+        db.recurringOccurrences,
+      )..where((t) => t.id.equals(change.id))).write(
+        RecurringOccurrencesCompanion(
+          deletedAt: Value(change.updatedAt),
+          updatedAt: Value(change.updatedAt),
+          dirty: const Value(0),
+        ),
+      );
+      return true;
+    }
+    final RecurringOccurrenceRow row =
+        RecurringOccurrenceRow.fromJson(change.payload);
+    await db.into(db.recurringOccurrences).insertOnConflictUpdate(
           row.toCompanion(false).copyWith(dirty: const Value(0)),
         );
     return true;

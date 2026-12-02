@@ -37,6 +37,8 @@ class BackupRestoreReport {
     this.createdAccounts = 0,
     this.createdCategories = 0,
     this.budgetsRestored = 0,
+    this.recurringRulesRestored = 0,
+    this.recurringOccurrencesRestored = 0,
     this.settingsRestored = 0,
   });
 
@@ -54,6 +56,10 @@ class BackupRestoreReport {
   int createdAccounts;
   int createdCategories;
   int budgetsRestored;
+
+  /// 周期账单（F7.23，备份 v3）：恢复的规则数 / 某一期数。
+  int recurringRulesRestored;
+  int recurringOccurrencesRestored;
 
   /// 随备份恢复的外观 / 布局设置项数（0 = 备份里没有这段，或用户选择不恢复）。
   int settingsRestored;
@@ -352,6 +358,52 @@ Future<BackupRestoreReport> restoreBackupJson(
       report.budgetsRestored++;
     } on Object {
       // 预算失败不阻断流水恢复
+    }
+  }
+
+  // ── 周期账单（v3，F7.23）──
+  //
+  // 顺序：先规则后某一期（某一期引用 ruleId）。bookId 一律换成目标账本；
+  // 单行失败不阻断整体恢复（老备份干脆没有这两个键）。
+  final List<Object?> rawRules =
+      payload['recurringRules'] as List<Object?>? ?? <Object?>[];
+  final List<Object?> rawOccurrences =
+      payload['recurringOccurrences'] as List<Object?>? ?? <Object?>[];
+  final Set<String> restoredRuleIds = <String>{};
+  for (final Object? raw in rawRules) {
+    if (raw is! Map) continue;
+    try {
+      final RecurringRuleRow row =
+          RecurringRuleRow.fromJson(Map<String, Object?>.from(raw));
+      await db.into(db.recurringRules).insertOnConflictUpdate(
+            row.toCompanion(false).copyWith(
+                  bookId: Value(bookId),
+                  deletedAt: const Value(null),
+                  dirty: const Value(1),
+                ),
+          );
+      restoredRuleIds.add(row.id);
+      report.recurringRulesRestored++;
+    } on Object {
+      // 单条坏行跳过
+    }
+  }
+  for (final Object? raw in rawOccurrences) {
+    if (raw is! Map) continue;
+    try {
+      final RecurringOccurrenceRow row =
+          RecurringOccurrenceRow.fromJson(Map<String, Object?>.from(raw));
+      if (!restoredRuleIds.contains(row.ruleId)) continue;
+      await db.into(db.recurringOccurrences).insertOnConflictUpdate(
+            row.toCompanion(false).copyWith(
+                  bookId: Value(bookId),
+                  deletedAt: const Value(null),
+                  dirty: const Value(1),
+                ),
+          );
+      report.recurringOccurrencesRestored++;
+    } on Object {
+      // 单条坏行跳过
     }
   }
 

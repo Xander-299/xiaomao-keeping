@@ -18,6 +18,7 @@ import 'package:yanxin/data/providers/account_providers.dart';
 import 'package:yanxin/data/providers/book_providers.dart';
 import 'package:yanxin/data/providers/category_providers.dart';
 import 'package:yanxin/data/providers/database.dart';
+import 'package:yanxin/features/recurring/application/recurring_providers.dart';
 import 'package:yanxin/ui_kit/app_sheet_header.dart';
 
 import '../../import/application/backup_settings.dart';
@@ -71,7 +72,7 @@ class _ExportSheetState extends ConsumerState<_ExportSheet> {
   /// 当前账本 + 全量取数（两条导出共用的前置）。
   ///
   /// 取数一律走既有仓储：`listByBook` 只含**未软删**行（SPEC §B.4.5）。
-  Future<({Book? book, List<TxRow> rows, List<Account> accounts, List<Category> categories, List<BudgetRow> budgets})>
+  Future<({Book? book, List<TxRow> rows, List<Account> accounts, List<Category> categories, List<BudgetRow> budgets, List<RecurringRuleRow> rules, List<RecurringOccurrenceRow> occurrences})>
   _load() async {
     final String? bookId = await ref.read(activeBookIdProvider.future);
     if (bookId == null) {
@@ -83,6 +84,9 @@ class _ExportSheetState extends ConsumerState<_ExportSheet> {
       accounts: await ref.read(accountsProvider.future),
       categories: await ref.read(categoriesProvider.future),
       budgets: await ref.read(budgetRepositoryProvider).listByBook(bookId),
+      rules: await ref.read(recurringRepositoryProvider).listRules(bookId),
+      occurrences:
+          await ref.read(recurringRepositoryProvider).listOccurrences(bookId),
     );
   }
 
@@ -158,6 +162,8 @@ class _ExportSheetState extends ConsumerState<_ExportSheet> {
         categories: data.categories,
         transactions: data.rows,
         budgets: data.budgets,
+        recurringRules: data.rules,
+        recurringOccurrences: data.occurrences,
         exportedAtMs: nowMs,
         settings: settings,
       );

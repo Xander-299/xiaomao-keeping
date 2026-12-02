@@ -67,6 +67,8 @@ class _StatsBody extends ConsumerWidget {
         const SizedBox(height: 12),
         _SummaryCard(summary: state.summary),
         const SizedBox(height: 12),
+        _FixedSpendLine(state: state),
+        const SizedBox(height: 8),
         _BreakdownCard(
           state: state,
           budgetRows: ref.watch(statsCategoryBudgetsProvider).value ??
@@ -445,6 +447,35 @@ class _Dot extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// 「固定支出」一行（F7.23）：只在支出方向、且当月存在周期项流水时出现。
+class _FixedSpendLine extends StatelessWidget {
+  const _FixedSpendLine({required this.state});
+
+  final StatsState state;
+
+  @override
+  Widget build(BuildContext context) {
+    if (state.kind != 'expense') return const SizedBox.shrink();
+    final ({int cents, double ratio}) share = recurringShare(state.items);
+    if (share.cents <= 0) return const SizedBox.shrink();
+
+    final ToonPalette p = context.toon;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 2, 4, 0),
+      child: Row(
+        children: <Widget>[
+          Icon(Icons.event_repeat_rounded, size: 16, color: p.brandDeep),
+          const SizedBox(width: 6),
+          Text(
+            '固定支出 ${centsToYuan(share.cents)} · 占 ${(share.ratio * 100).toStringAsFixed(0)}%',
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: p.ink2),
+          ),
+        ],
+      ),
     );
   }
 }
