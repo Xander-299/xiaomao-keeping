@@ -86,8 +86,15 @@ class RecurringScheduler {
 
       if (rule.autoGenerate) {
         final String? accountId = await _resolveAccount(rule);
-        if (accountId != null) {
-          await repo.confirmOccurrence(occ.id, accountId: accountId);
+        // 流水校验要求支出有分类：没分类就留在「待确认」，不要静默丢掉。
+        final bool categoryOk =
+            rule.type != 'expense' || (rule.categoryId?.isNotEmpty ?? false);
+        if (accountId != null && categoryOk) {
+          try {
+            await repo.confirmOccurrence(occ.id, accountId: accountId);
+          } catch (_) {
+            // 单条失败不影响其它规则
+          }
         }
       }
     }

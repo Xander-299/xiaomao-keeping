@@ -13,16 +13,42 @@ import 'package:yanxin/core/providers/after_write.dart';
 import 'package:yanxin/core/theme/toon.dart';
 import 'package:yanxin/core/utils/money.dart';
 import 'package:yanxin/data/providers/book_providers.dart';
+import 'package:yanxin/data/providers/category_providers.dart';
 import 'package:yanxin/data/providers/database.dart';
 import 'package:yanxin/features/recurring/application/recurrence_rule.dart';
 import 'package:yanxin/features/recurring/application/recurring_controller.dart';
 import 'package:yanxin/features/recurring/application/recurring_providers.dart';
 
-class RecurringPage extends ConsumerWidget {
+class RecurringPage extends ConsumerStatefulWidget {
   const RecurringPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<RecurringPage> createState() => _RecurringPageState();
+}
+
+class _RecurringPageState extends ConsumerState<RecurringPage> {
+  @override
+  void initState() {
+    super.initState();
+    // 进页面就补跑一次：用户可能刚建完规则，或错过了闹钟。
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) => _catchUp());
+  }
+
+  Future<void> _catchUp() async {
+    try {
+      final String? bookId = ref.read(currentBookProvider).value?.id;
+      if (bookId == null) return;
+      final int created =
+          await ref.read(recurringSchedulerProvider).catchUp(bookId);
+      await ref.read(recurringSchedulerProvider).reschedule(bookId);
+      if (created > 0 && mounted) refreshAfterWriteFromWidget(ref);
+    } catch (_) {
+      // 静默：进页面失败不该白屏
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final ToonPalette p = context.toon;
     final String? bookId = ref.watch(currentBookProvider).value?.id;
 
@@ -211,11 +237,43 @@ class _PendingCard extends ConsumerWidget {
 
     final String? accountId = occ.accountId ?? await _fallbackAccount(ref, bookId);
     if (accountId == null) return;
-    await ref.read(recurringRepositoryProvider).confirmOccurrence(
-          occ.id,
-          accountId: accountId,
-          amountCents: cents,
+
+    // 流水校验要求「支出必须有分类」：规则没指定时，兜底到「其他」或第一个支出分类，
+    // 否则确认会静默失败（这是真机走查踩到的坑）。
+    String? categoryId = occ.categoryId;
+    if (categoryId == null && occ.type == 'expense') {
+      final List<Category> cats =
+          await ref.read(categoriesByKindProvider('expense').future);
+      categoryId = cats
+              .where((Category c) => c.name == '其他')
+              .map((Category c) => c.id)
+              .firstOrNull ??
+          (cats.isEmpty ? null : cats.first.id);
+    }
+    if (categoryId == null && occ.type == 'expense') {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('这条规则没有分类，请先指定再确认')),
         );
+      }
+      return;
+    }
+
+    try {
+      await ref.read(recurringRepositoryProvider).confirmOccurrence(
+            occ.id,
+            accountId: accountId,
+            amountCents: cents,
+            categoryId: categoryId,
+          );
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('入账失败：$e')),
+        );
+      }
+      return;
+    }
     // 入账后刷新流水/统计，并重排下一条提醒
     refreshAfterWriteFromWidget(ref);
     await ref.read(recurringSchedulerProvider).reschedule(bookId);
