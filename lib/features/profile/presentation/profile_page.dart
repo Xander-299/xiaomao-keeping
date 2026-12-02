@@ -57,6 +57,15 @@ class ProfilePage extends ConsumerWidget {
                       onTap: () => context.push('/autobook'),
                     ),
                     AppSettingsTile(
+                      icon: Icons.event_repeat_rounded,
+                      title: '周期账单',
+                      subtitle: '房租、会员费到期提醒，可自动入账',
+                      iconBg: p.brandTint,
+                      iconFg: p.brandDeep,
+                      dashedTop: true,
+                      onTap: () => context.push('/recurring'),
+                    ),
+                    AppSettingsTile(
                       icon: Icons.description_outlined,
                       title: '导入账单',
                       subtitle: '微信 xlsx / 支付宝 CSV，重复导入不重复记账',

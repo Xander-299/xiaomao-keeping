@@ -8,6 +8,7 @@ import 'modules/auto_book_banner_module.dart';
 import 'modules/budget_strip_module.dart';
 import 'modules/chat_entry_module.dart';
 import 'modules/month_hero_module.dart';
+import 'modules/recurring_banner_module.dart';
 import 'modules/tx_list_module.dart';
 
 class DashboardRegistry {
@@ -16,6 +17,7 @@ class DashboardRegistry {
   /// 默认模块顺序 = 当前首页的视觉顺序。
   static const List<DashboardModule> modules = <DashboardModule>[
     AutoBookBannerModule(),
+    RecurringBannerModule(),
     MonthHeroModule(),
     BudgetStripModule(),
     ChatEntryModule(),
