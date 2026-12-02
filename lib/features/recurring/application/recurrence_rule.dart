@@ -28,6 +28,18 @@ DateTime parseDateKey(String key) {
 /// 某年某月的天数。
 int daysInMonth(int year, int month) => DateTime(year, month + 1, 0).day;
 
+/// 「下个月的同一天」（31 号在小月顺延到月末）。
+///
+/// 用于「记一笔」里勾了「每月重复」：这一次已经记了，下一次从下个月同日算起。
+String nextMonthSameDay(String fromDay) {
+  final DateTime d = parseDateKey(fromDay);
+  final int totalMonth = d.year * 12 + (d.month - 1) + 1;
+  final int year = totalMonth ~/ 12;
+  final int month = totalMonth % 12 + 1;
+  final int day = _clampDay(year, month, d.day);
+  return dateKey(DateTime(year, month, day, 12));
+}
+
 /// 把「几号」夹到当月合法范围内（31 → 30/29/28）。
 int _clampDay(int year, int month, int day) {
   final int max = daysInMonth(year, month);
