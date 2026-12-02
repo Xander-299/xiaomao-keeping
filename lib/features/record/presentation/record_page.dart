@@ -33,6 +33,8 @@ import 'package:yanxin/data/providers/category_providers.dart';
 import 'package:yanxin/data/providers/database.dart';
 import 'package:yanxin/features/calendar/application/calendar_controller.dart';
 import 'package:yanxin/features/ledger/application/ledger_controller.dart';
+import 'package:yanxin/features/recurring/application/recurrence_rule.dart';
+import 'package:yanxin/features/recurring/application/recurring_providers.dart';
 import 'package:yanxin/features/shared/write_failure.dart';
 import 'package:yanxin/features/stats/application/stats_controller.dart';
 
@@ -68,6 +70,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   /// 所选账户 id；为空 = 沿用账户列表首个（老行为不变）。
   String? _accountId;
   late int _occurredAtMs;
+
+  /// 「每月重复」（F7.23）：勾上后保存流水的同时建一条月度周期规则。
+  bool _repeatMonthly = false;
   bool _saving = false;
 
   bool get _isEdit => widget.txId != null;
@@ -247,6 +252,28 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         }
         return;
       }
+      // 「每月重复」：流水已经存好了，顺手建一条月度规则。
+      // 规则失败不回滚流水 —— 记账是主功能，提醒是加强项。
+      if (!_isEdit && _repeatMonthly) {
+        try {
+          final DateTime txDate =
+              DateTime.fromMillisecondsSinceEpoch(_occurredAtMs);
+          await ref.read(recurringRepositoryProvider).createRule(
+                bookId: bookId,
+                type: _type,
+                amountCents: amountCents,
+                cadence: 'monthly',
+                monthDay: txDate.day,
+                firstDueDate: nextMonthSameDay(dateKey(txDate)),
+                categoryId: _categoryId,
+                accountId: account.id,
+                note: _noteController.text.trim(),
+              );
+          await ref.read(recurringSchedulerProvider).reschedule(bookId);
+        } catch (_) {
+          // 静默：不影响这次记账
+        }
+      }
       // 刷新首页 / 日历（go_router push 的 Future 在壳路由下不兑现 .then，
       // 刷新必须在 pop 前由本页自己触发）
       if (ref.context.mounted) {
@@ -334,6 +361,30 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                                 fg: _type == 'income' ? p.green : p.red,
                               ),
                       ),
+                      if (!_isEdit)
+                        ToonField(
+                          label: '每月重复',
+                          dashedTop: true,
+                          child: Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: Text(
+                                  '每月 ${DateTime.fromMillisecondsSinceEpoch(_occurredAtMs).day} 号提醒',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: p.ink2,
+                                  ),
+                                ),
+                              ),
+                              Switch(
+                                value: _repeatMonthly,
+                                onChanged: (bool v) =>
+                                    setState(() => _repeatMonthly = v),
+                              ),
+                            ],
+                          ),
+                        ),
                       ToonField(
                         label: '日期',
                         value: formatFullDay(

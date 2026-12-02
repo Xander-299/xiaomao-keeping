@@ -131,6 +131,26 @@ void main() {
     });
   });
 
+  group('下个月同一天（记一笔里勾「每月重复」时的首期）', () {
+    test('普通日期：直接 +1 月', () {
+      expect(nextMonthSameDay('2026-12-05'), '2027-01-05');
+      expect(nextMonthSameDay('2026-03-15'), '2026-04-15');
+    });
+
+    test('31 号顺延到小月月末', () {
+      expect(nextMonthSameDay('2027-01-31'), '2027-02-28');
+      expect(nextMonthSameDay('2026-03-31'), '2026-04-30');
+    });
+
+    test('闰年 1-31 → 2-29', () {
+      expect(nextMonthSameDay('2028-01-31'), '2028-02-29');
+    });
+
+    test('12 月跨年', () {
+      expect(nextMonthSameDay('2026-12-31'), '2027-01-31');
+    });
+  });
+
   test('dateKey / parseDateKey 往返一致', () {
     expect(dateKey(DateTime(2026, 1, 5)), '2026-01-05');
     final DateTime d = parseDateKey('2026-01-05');
