@@ -1,0 +1,2 @@
+# shell 脚本必须 LF：CRLF 会让 `set -o pipefail` 报 invalid option（2026-12-01 踩过）
+*.sh text eol=lf
