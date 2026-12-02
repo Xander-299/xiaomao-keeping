@@ -34,6 +34,8 @@ import 'package:yanxin/features/nav/presentation/app_shell.dart';
 import 'package:yanxin/features/onboarding/presentation/onboarding_page.dart';
 import 'package:yanxin/features/profile/presentation/profile_page.dart';
 import 'package:yanxin/features/record/presentation/record_page.dart';
+import 'package:yanxin/features/recurring/presentation/recurring_edit_page.dart';
+import 'package:yanxin/features/recurring/presentation/recurring_page.dart';
 import 'package:yanxin/features/reports/application/reports_controller.dart';
 import 'package:yanxin/features/reports/presentation/reports_page.dart';
 import 'package:yanxin/features/settings/application/theme_controller.dart';
@@ -104,6 +106,14 @@ class _YanxinAppState extends ConsumerState<YanxinApp> {
       ),
       GoRoute(path: '/books', builder: (_, _) => const BookManagePage()),
       GoRoute(path: '/budget', builder: (_, _) => const BudgetPage()),
+      GoRoute(
+        path: '/recurring',
+        builder: (_, _) => const RecurringPage(),
+      ),
+      GoRoute(
+        path: '/recurring/edit',
+        builder: (_, _) => const RecurringEditPage(),
+      ),
       GoRoute(path: '/import', builder: (_, _) => const ImportPage()),
       // 月份选择：从右侧滑入（滚动），不再用 Material 默认的淡入/缩放。
       GoRoute(

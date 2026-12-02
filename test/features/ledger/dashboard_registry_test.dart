@@ -16,6 +16,7 @@ void main() {
 
     expect(ids, <String>[
       'autobook_banner',
+      'recurring_banner',
       'month_hero',
       'budget_strip',
       'chat_entry',
@@ -39,6 +40,7 @@ void main() {
     };
 
     expect(spacing['autobook_banner'], 0);
+    expect(spacing['recurring_banner'], 0);
     expect(spacing['month_hero'], 0);
     expect(spacing['budget_strip'], 24);
     expect(spacing['chat_entry'], 20);
