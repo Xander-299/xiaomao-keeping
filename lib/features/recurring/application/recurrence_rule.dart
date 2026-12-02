@@ -211,6 +211,27 @@ List<String> dueDatesAfter(
   return out;
 }
 
+/// 「更早的 N 期未处理」：锚点 = 该规则**最早一条**已生成期。
+///
+/// 只算锚点之后、[today] 之前、且 [existingDates] 里没有的到期日
+/// —— 规则创建前 / 首次生成前的更早期不回溯，否则一条 2020 年首期的日结规则
+/// 一进详情页就要列出几千期。
+List<String> missingDueDates(
+  RecurrenceSpec spec,
+  Iterable<String> existingDates,
+  String today,
+) {
+  final Set<String> existing = existingDates.toSet();
+  if (existing.isEmpty) return <String>[];
+  String earliest = existing.first;
+  for (final String d in existing) {
+    if (d.compareTo(earliest) < 0) earliest = d;
+  }
+  return dueDatesAfter(spec, earliest, today)
+      .where((String d) => !existing.contains(d))
+      .toList();
+}
+
 /// 粗略估算 [date] 落在第几期（可能偏低/偏高 1 期，调用方负责校正）。
 int _estimateIndex(RecurrenceSpec spec, String date) {
   final DateTime first = parseDateKey(spec.firstDueDate);

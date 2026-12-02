@@ -1,7 +1,7 @@
-/// 新建周期账单（F7.23）。
+/// 新建 / 编辑周期账单（F7.23）。
 ///
-/// 只做「新建」：编辑规则复用同一张表单会引入「改模板是否回溯」的交互，
-/// 放到后续迭代（当前可从列表删除后重建，语义更清楚）。
+/// 编辑与新建共用一张表单：**只改模板，不回溯**已经生成的期
+/// （期是快照，改金额/分类只影响之后生成的期）。
 library;
 
 import 'package:flutter/material.dart';
@@ -11,13 +11,17 @@ import 'package:go_router/go_router.dart';
 import 'package:yanxin/core/db/database.dart';
 import 'package:yanxin/core/providers/after_write.dart';
 import 'package:yanxin/core/theme/toon.dart';
+import 'package:yanxin/core/utils/money.dart';
 import 'package:yanxin/data/providers/book_providers.dart';
 import 'package:yanxin/data/providers/category_providers.dart';
 import 'package:yanxin/features/recurring/application/recurrence_rule.dart';
 import 'package:yanxin/features/recurring/application/recurring_providers.dart';
 
 class RecurringEditPage extends ConsumerStatefulWidget {
-  const RecurringEditPage({super.key});
+  const RecurringEditPage({super.key, this.rule});
+
+  /// null = 新建；非空 = 编辑这条规则（只改模板）。
+  final RecurringRuleRow? rule;
 
   @override
   ConsumerState<RecurringEditPage> createState() => _RecurringEditPageState();
@@ -36,6 +40,25 @@ class _RecurringEditPageState extends ConsumerState<RecurringEditPage> {
   TimeOfDay _reminder = const TimeOfDay(hour: 9, minute: 0);
   String? _categoryId;
   String? _error;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final RecurringRuleRow? r = widget.rule;
+    if (r == null) return;
+    _amount.text = centsToYuan(r.amountCents);
+    _note.text = r.note;
+    _type = r.type;
+    _cadence = r.cadence;
+    _monthDay = r.monthDay ?? DateTime.now().day;
+    _weeklyDay = r.weeklyDay ?? DateTime.now().weekday;
+    _everyN = r.everyNDays ?? 14;
+    _firstDue = parseDateKey(r.firstDueDate);
+    _reminder = _parseTime(r.reminderTime);
+    _autoGenerate = r.autoGenerate;
+    _categoryId = r.categoryId;
+  }
 
   @override
   void dispose() {
@@ -44,21 +67,41 @@ class _RecurringEditPageState extends ConsumerState<RecurringEditPage> {
     super.dispose();
   }
 
+  bool get _editing => widget.rule != null;
+
   @override
   Widget build(BuildContext context) {
     final ToonPalette p = context.toon;
     final String? bookId = ref.watch(currentBookProvider).value?.id;
-    final List<Category> categories =
+    final List<Category> active =
         ref.watch(categoriesByKindProvider(_type)).value ?? <Category>[];
+    // 编辑一条历史规则时，它的分类可能已经归档：归档分类不能出现在新单选择器里，
+    // 但当前这一条必须能显示/保留，否则 Dropdown 的 value 不在 items 里会直接断言。
+    final List<Category> categories = <Category>[...active];
+    if (_categoryId != null &&
+        !active.any((Category c) => c.id == _categoryId)) {
+      final List<Category> all =
+          ref.watch(categoriesProvider).value ?? <Category>[];
+      final Category? archived = all
+          .where((Category c) => c.id == _categoryId)
+          .firstOrNull;
+      if (archived != null) categories.add(archived);
+    }
 
     return Scaffold(
       backgroundColor: p.paper,
       appBar: AppBar(
-        title: const Text('新建周期账单'),
+        title: Text(_editing ? '编辑周期账单' : '新建周期账单'),
         actions: <Widget>[
           TextButton(
-            onPressed: bookId == null ? null : () => _save(bookId),
-            child: const Text('保存'),
+            onPressed: bookId == null || _saving ? null : () => _save(bookId),
+            child: _saving
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('保存'),
           ),
         ],
       ),
@@ -91,6 +134,9 @@ class _RecurringEditPageState extends ConsumerState<RecurringEditPage> {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String?>(
+            // 切支出/收入时强制重建：FormField 会记住上一次选中的分类，
+            // 而新 kind 的 items 里没有它 → Dropdown 直接断言。
+            key: ValueKey<String>(_type),
             initialValue: _categoryId,
             decoration: const InputDecoration(labelText: '分类（可空）'),
             items: <DropdownMenuItem<String?>>[
@@ -183,6 +229,13 @@ class _RecurringEditPageState extends ConsumerState<RecurringEditPage> {
             value: _autoGenerate,
             onChanged: (bool v) => setState(() => _autoGenerate = v),
           ),
+          if (_editing) ...<Widget>[
+            const SizedBox(height: 4),
+            Text(
+              '改规则只影响之后生成的期；已经生成的期待确认/已入账记录不会被改。',
+              style: TextStyle(fontSize: 12, color: p.ink3),
+            ),
+          ],
           if (_error != null) ...<Widget>[
             const SizedBox(height: 8),
             Text(_error!, style: TextStyle(color: p.red, fontSize: 12.5)),
@@ -193,33 +246,100 @@ class _RecurringEditPageState extends ConsumerState<RecurringEditPage> {
   }
 
   Future<void> _save(String bookId) async {
+    if (_saving) return;
     final int? cents = _parseCents(_amount.text);
     if (cents == null || cents <= 0) {
       setState(() => _error = '金额得是正数');
       return;
     }
 
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+
     final String cadence = _cadence;
-    await ref.read(recurringRepositoryProvider).createRule(
+    final int? monthDay =
+        cadence == 'monthly' || cadence == 'yearly' ? _monthDay : null;
+    final int? weeklyDay = cadence == 'weekly' ? _weeklyDay : null;
+    final int? yearlyMonth = cadence == 'yearly' ? _firstDue.month : null;
+    final int? everyNDays = cadence == 'every_n' ? _everyN : null;
+    final String reminderTime =
+        '${_reminder.hour.toString().padLeft(2, '0')}:${_reminder.minute.toString().padLeft(2, '0')}';
+
+    try {
+      final repo = ref.read(recurringRepositoryProvider);
+      final RecurringRuleRow? existing = widget.rule;
+      if (existing == null) {
+        await repo.createRule(
           bookId: bookId,
           type: _type,
           amountCents: cents,
           cadence: cadence,
-          monthDay: cadence == 'monthly' || cadence == 'yearly' ? _monthDay : null,
-          weeklyDay: cadence == 'weekly' ? _weeklyDay : null,
-          yearlyMonth: cadence == 'yearly' ? _firstDue.month : null,
-          everyNDays: cadence == 'every_n' ? _everyN : null,
+          monthDay: monthDay,
+          weeklyDay: weeklyDay,
+          yearlyMonth: yearlyMonth,
+          everyNDays: everyNDays,
           firstDueDate: dateKey(_firstDue),
           categoryId: _categoryId,
           note: _note.text.trim(),
-          reminderTime:
-              '${_reminder.hour.toString().padLeft(2, '0')}:${_reminder.minute.toString().padLeft(2, '0')}',
+          reminderTime: reminderTime,
           autoGenerate: _autoGenerate,
         );
-    if (!mounted) return;
-    refreshAfterWriteFromWidget(ref);
-    await ref.read(recurringSchedulerProvider).reschedule(bookId);
-    if (mounted) context.pop();
+      } else {
+        await repo.updateRule(
+          existing.id,
+          type: _type,
+          amountCents: cents,
+          cadence: cadence,
+          monthDay: monthDay,
+          weeklyDay: weeklyDay,
+          yearlyMonth: yearlyMonth,
+          everyNDays: everyNDays,
+          firstDueDate: dateKey(_firstDue),
+          note: _note.text.trim(),
+          reminderTime: reminderTime,
+          autoGenerate: _autoGenerate,
+          replaceRecurrence: true,
+          clearCategory: _categoryId == null,
+          categoryId: _categoryId,
+        );
+      }
+
+      // 建/改完立刻补跑：列表页的 catchUp 只在 initState 跑一次，
+      // pop 回来不会重跑 —— 不在这里补，当期到期要等下一次回前台。
+      final scheduler = ref.read(recurringSchedulerProvider);
+      try {
+        await scheduler.catchUp(bookId);
+      } catch (_) {
+        // 补跑失败不影响规则保存
+      }
+      try {
+        await scheduler.reschedule(bookId);
+      } catch (_) {
+        // 提醒排期失败不影响规则保存
+      }
+
+      if (!mounted) return;
+      refreshAfterWriteFromWidget(ref);
+      context.pop();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = '保存失败：$e';
+      });
+    }
+  }
+
+  TimeOfDay _parseTime(String hhmm) {
+    final List<String> parts = hhmm.split(':');
+    final int h = parts.isNotEmpty ? int.tryParse(parts[0]) ?? 9 : 9;
+    final int m = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
+    return TimeOfDay(
+      hour: h.clamp(0, 23),
+      minute: m.clamp(0, 59),
+    );
   }
 }
 
