@@ -108,6 +108,46 @@ void main() {
     });
   });
 
+  group('下一期（不早于指定日）', () {
+    test('每 N 天放久以后仍能算出下一期，不受 400 期上限影响', () {
+      const RecurrenceSpec spec = RecurrenceSpec(
+        cadence: 'every_n',
+        firstDueDate: '2020-01-01',
+        everyNDays: 1,
+      );
+      // 2020-01-01 到 2026-12-03 共 2528 天；旧实现只数 400 期 → 误判没有下一期。
+      expect(nextDueOnOrAfter(spec, '2026-12-03'), '2026-12-03');
+      expect(nextDueOnOrAfter(spec, '2026-12-04'), '2026-12-04');
+    });
+
+    test('每 7 天且当天不是到期日 → 下一期（不是 400 期 ~ 7 年后）', () {
+      const RecurrenceSpec spec = RecurrenceSpec(
+        cadence: 'every_n',
+        firstDueDate: '2020-01-01',
+        everyNDays: 7,
+      );
+      expect(nextDueOnOrAfter(spec, '2026-12-03'), '2026-12-09');
+    });
+
+    test('周规则：首期落在首次到期日之后，仍取正确的下一期', () {
+      // 2026-12-02 是周三；每周一 → 首期 2026-12-07。
+      const RecurrenceSpec spec = RecurrenceSpec(
+        cadence: 'weekly',
+        firstDueDate: '2026-12-02',
+        weeklyDay: 1,
+      );
+      expect(nextDueOnOrAfter(spec, '2026-12-03'), '2026-12-07');
+      expect(nextDueOnOrAfter(spec, '2026-12-07'), '2026-12-07');
+      expect(nextDueOnOrAfter(spec, '2026-12-08'), '2026-12-14');
+    });
+
+    test('字段缺失 → null（不崩）', () {
+      const RecurrenceSpec spec =
+          RecurrenceSpec(cadence: 'every_n', firstDueDate: '2026-12-05');
+      expect(nextDueOnOrAfter(spec, '2026-12-05'), isNull);
+    });
+  });
+
   group('补跑区间', () {
     const RecurrenceSpec spec =
         RecurrenceSpec(cadence: 'monthly', firstDueDate: '2026-11-05', monthDay: 5);
@@ -128,6 +168,66 @@ void main() {
 
     test('今天早于首期 → 空', () {
       expect(dueDatesAfter(spec, null, '2026-11-01'), isEmpty);
+    });
+
+    test('generatedThrough 很久以前：从附近起算，不因 400 期上限漏掉', () {
+      const RecurrenceSpec old = RecurrenceSpec(
+        cadence: 'every_n',
+        firstDueDate: '2020-01-01',
+        everyNDays: 1,
+      );
+      // 旧实现从 2020 数 400 期（只到 2021-02-03），会误判为没有新到期日。
+      expect(
+        dueDatesAfter(old, '2026-11-30', '2026-12-03'),
+        <String>['2026-12-01', '2026-12-02', '2026-12-03'],
+      );
+    });
+  });
+
+  group('未处理期（N 期未处理）', () {
+    const RecurrenceSpec monthly = RecurrenceSpec(
+      cadence: 'monthly',
+      firstDueDate: '2026-10-01',
+      monthDay: 1,
+    );
+
+    test('只算最早一期之后、今天之前、且没有对应行的日期', () {
+      expect(
+        missingDueDates(monthly, <String>['2026-10-01', '2026-12-01'], '2026-12-03'),
+        <String>['2026-11-01'],
+      );
+    });
+
+    test('一条都没生成过 → 空（不回溯规则创建前）', () {
+      expect(missingDueDates(monthly, const <String>[], '2026-12-03'), isEmpty);
+    });
+
+    test('没有缺口 → 空', () {
+      expect(
+        missingDueDates(
+          monthly,
+          <String>['2026-10-01', '2026-11-01', '2026-12-01'],
+          '2026-12-03',
+        ),
+        isEmpty,
+      );
+    });
+
+    test('每 N 天：从最早一期到今天的缺口都列出来', () {
+      const RecurrenceSpec daily = RecurrenceSpec(
+        cadence: 'every_n',
+        firstDueDate: '2026-11-29',
+        everyNDays: 1,
+      );
+      expect(
+        missingDueDates(daily, <String>['2026-11-29'], '2026-12-03'),
+        <String>[
+          '2026-11-30',
+          '2026-12-01',
+          '2026-12-02',
+          '2026-12-03',
+        ],
+      );
     });
   });
 

@@ -19,6 +19,7 @@ import 'package:yanxin/data/repositories/account_repository.dart';
 import 'package:yanxin/data/repositories/book_repository.dart';
 import 'package:yanxin/data/repositories/category_repository.dart';
 import 'package:yanxin/data/repositories/transaction_repository.dart';
+import 'package:yanxin/features/category/application/category_actions.dart';
 import 'package:yanxin/features/search/application/search_controller.dart';
 import 'package:yanxin/features/search/application/search_query.dart';
 
@@ -84,6 +85,60 @@ void main() {
         query: '50',
       ),
       hasLength(1),
+    );
+  });
+
+  test('分类改名后搜索快照自动作废：按新名字能搜到，旧名字命中不到', () async {
+    final db = openTestDatabase();
+    addTearDown(db.close);
+    final book = await BookRepository(db).ensureDefaultBook();
+    final Category category = await CategoryRepository(
+      db,
+    ).create(bookId: book.id, name: '旧分类名', kind: 'expense');
+    final Account account = await AccountRepository(
+      db,
+    ).create(bookId: book.id, name: '现金');
+    await TransactionRepository(db).create(
+      bookId: book.id,
+      accountId: account.id,
+      type: 'expense',
+      amountCents: 1234,
+      occurredAt: DateTime(2026, 12, 1, 10).millisecondsSinceEpoch,
+      categoryId: category.id,
+    );
+
+    final container = ProviderContainer(
+      overrides: [appDatabaseProvider.overrideWithValue(db)],
+    );
+    addTearDown(container.dispose);
+
+    final SearchState first = await container.read(searchProvider.future);
+    expect(first.nameOf(category.id), '旧分类名');
+
+    // 走真实的分类写入口（不发手工 bump）；不 bump dataEpoch 时这里会拿到旧快照。
+    await container
+        .read(categoryActionsProvider)
+        .update(category.id, name: '新分类名');
+
+    final SearchState next = await container.read(searchProvider.future);
+    expect(next.nameOf(category.id), '新分类名');
+    expect(
+      filterTx(
+        items: next.items,
+        categoryNameOf: next.nameOf,
+        accountNameOf: next.nameOfAccount,
+        query: '新分类名',
+      ),
+      hasLength(1),
+    );
+    expect(
+      filterTx(
+        items: next.items,
+        categoryNameOf: next.nameOf,
+        accountNameOf: next.nameOfAccount,
+        query: '旧分类名',
+      ),
+      isEmpty,
     );
   });
 }

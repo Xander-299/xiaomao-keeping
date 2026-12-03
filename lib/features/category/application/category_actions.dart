@@ -8,6 +8,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:yanxin/core/db/database.dart';
+import 'package:yanxin/core/providers/data_epoch.dart';
 import 'package:yanxin/data/providers/category_providers.dart';
 import 'package:yanxin/data/providers/database.dart';
 import 'package:yanxin/data/repositories/category_repository.dart';
@@ -29,6 +30,9 @@ class CategoryActions {
     _ref.invalidate(categoriesProvider);
     _ref.invalidate(categoriesByKindProvider('expense'));
     _ref.invalidate(categoriesByKindProvider('income'));
+    // 搜索是常驻 provider，只在 dataEpoch 变化时重建；分类改名不 bump 的话，
+    // 按新名字搜不到、列表里还显示旧名（PRODUCT_QUALITY_AUDIT P2-006）。
+    _ref.read(dataEpochProvider.notifier).bump();
   }
 
   /// 新建（[parentId] 非空即二级分类）。返回新分类；业务错误抛 [CategoryException]。

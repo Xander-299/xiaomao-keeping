@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/db/database.dart';
 import '../../../core/providers/data_epoch.dart';
+import 'recurrence_rule.dart';
 import 'recurring_providers.dart';
 
 /// 某账本的全部规则（含暂停）。
@@ -30,4 +31,40 @@ final recurringPendingCountProvider =
     FutureProvider.family<int, String>((Ref ref, String bookId) async {
   ref.watch(dataEpochProvider);
   return ref.watch(recurringRepositoryProvider).countPending(bookId);
+});
+
+/// 一条规则的详情：规则 + 历史期（desc）+ 更早的未处理日期（asc）。
+class RecurringDetail {
+  const RecurringDetail({
+    required this.rule,
+    required this.occurrences,
+    required this.missingDates,
+  });
+
+  final RecurringRuleRow rule;
+  final List<RecurringOccurrenceRow> occurrences;
+  final List<String> missingDates;
+
+  Set<String> get existingDates =>
+      <String>{for (final RecurringOccurrenceRow o in occurrences) o.dueDate};
+}
+
+/// 规则详情。规则被删/未同步到 → null。
+final recurringDetailProvider =
+    FutureProvider.family<RecurringDetail?, String>((Ref ref, String ruleId) async {
+  ref.watch(dataEpochProvider);
+  final repo = ref.watch(recurringRepositoryProvider);
+  final RecurringRuleRow? rule = await repo.findRule(ruleId);
+  if (rule == null) return null;
+  final List<RecurringOccurrenceRow> occurrences =
+      await repo.occurrencesOfRule(ruleId);
+  return RecurringDetail(
+    rule: rule,
+    occurrences: occurrences,
+    missingDates: missingDueDates(
+      RecurrenceSpec.fromRow(rule),
+      occurrences.map((RecurringOccurrenceRow o) => o.dueDate),
+      dateKey(DateTime.now()),
+    ),
+  );
 });

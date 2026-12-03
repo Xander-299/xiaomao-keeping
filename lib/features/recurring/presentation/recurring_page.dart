@@ -13,11 +13,10 @@ import 'package:yanxin/core/providers/after_write.dart';
 import 'package:yanxin/core/theme/toon.dart';
 import 'package:yanxin/core/utils/money.dart';
 import 'package:yanxin/data/providers/book_providers.dart';
-import 'package:yanxin/data/providers/category_providers.dart';
-import 'package:yanxin/data/providers/database.dart';
 import 'package:yanxin/features/recurring/application/recurrence_rule.dart';
 import 'package:yanxin/features/recurring/application/recurring_controller.dart';
 import 'package:yanxin/features/recurring/application/recurring_providers.dart';
+import 'package:yanxin/features/recurring/presentation/recurring_confirm.dart';
 
 class RecurringPage extends ConsumerStatefulWidget {
   const RecurringPage({super.key});
@@ -84,6 +83,12 @@ class _Body extends ConsumerWidget {
 
     final List<RecurringOccurrenceRow> pend = pending.value ?? <RecurringOccurrenceRow>[];
     final List<RecurringRuleRow> list = rules.value ?? <RecurringRuleRow>[];
+    // 同一规则可能同时有多期待确认（脏数据/补记）：只在最新那期上挂
+    // 「还有 N 期未处理」，否则同一句话会出现 N 遍。
+    final Map<String, String> latestPendingByRule = <String, String>{};
+    for (final RecurringOccurrenceRow o in pend) {
+      latestPendingByRule[o.ruleId] = o.id;
+    }
 
     if (pending.isLoading || rules.isLoading) {
       return const Center(child: CircularProgressIndicator());
@@ -104,7 +109,11 @@ class _Body extends ConsumerWidget {
             ),
           ),
           for (final RecurringOccurrenceRow occ in pend)
-            _PendingCard(bookId: bookId, occ: occ),
+            _PendingCard(
+              bookId: bookId,
+              occ: occ,
+              showBacklog: latestPendingByRule[occ.ruleId] == occ.id,
+            ),
           const SizedBox(height: 16),
         ],
         if (list.isNotEmpty) ...<Widget>[
@@ -123,15 +132,28 @@ class _Body extends ConsumerWidget {
 }
 
 class _PendingCard extends ConsumerWidget {
-  const _PendingCard({required this.bookId, required this.occ});
+  const _PendingCard({
+    required this.bookId,
+    required this.occ,
+    required this.showBacklog,
+  });
 
   final String bookId;
   final RecurringOccurrenceRow occ;
+  final bool showBacklog;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ToonPalette p = context.toon;
     final int overdue = _overdueDays(occ.dueDate);
+    final int backlog = showBacklog
+        ? (ref
+                .watch(recurringDetailProvider(occ.ruleId))
+                .value
+                ?.missingDates
+                .length ??
+            0)
+        : 0;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: ToonCard(
@@ -163,120 +185,44 @@ class _PendingCard extends ConsumerWidget {
             Row(
               children: <Widget>[
                 FilledButton(
-                  onPressed: () => _confirm(context, ref),
+                  onPressed: () async {
+                    final bool ok = await showRecurringConfirmSheet(
+                      context,
+                      ref,
+                      occ: occ,
+                      bookId: bookId,
+                    );
+                    if (!ok || !context.mounted) return;
+                    refreshAfterWriteFromWidget(ref);
+                    await ref.read(recurringSchedulerProvider).reschedule(bookId);
+                  },
                   child: const Text('确认入账'),
                 ),
                 const SizedBox(width: 8),
                 TextButton(
                   onPressed: () async {
                     await ref.read(recurringRepositoryProvider).skipOccurrence(occ.id);
-                    refreshAfterWriteFromWidget(ref);
+                    await ref.read(recurringSchedulerProvider).reschedule(bookId);
+                    if (context.mounted) refreshAfterWriteFromWidget(ref);
                   },
                   child: const Text('跳过'),
                 ),
               ],
             ),
+            if (backlog > 0)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () =>
+                      context.push('/recurring/detail/${occ.ruleId}'),
+                  icon: const Icon(Icons.history_rounded, size: 16),
+                  label: Text('还有 $backlog 期未处理'),
+                ),
+              ),
           ],
         ),
       ),
     );
-  }
-
-  Future<void> _confirm(BuildContext context, WidgetRef ref) async {
-    final TextEditingController amount = TextEditingController(
-      text: centsToYuan(occ.amountCents),
-    );
-    final bool? ok = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      builder: (BuildContext ctx) => Padding(
-        padding: EdgeInsets.only(
-          left: 20,
-          right: 20,
-          top: 20,
-          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text('确认这笔周期账单', style: Theme.of(ctx).textTheme.titleMedium),
-            const SizedBox(height: 12),
-            TextField(
-              controller: amount,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: '金额', prefixText: '¥ '),
-            ),
-            const SizedBox(height: 8),
-            Text('日期固定为 ${occ.dueDate}', style: Theme.of(ctx).textTheme.bodySmall),
-            const SizedBox(height: 16),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.of(ctx).pop(false),
-                    child: const Text('取消'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () => Navigator.of(ctx).pop(true),
-                    child: const Text('确认'),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-    if (ok != true) return;
-    final int? cents = _parseCents(amount.text);
-    if (cents == null || cents <= 0) return;
-
-    final String? accountId = occ.accountId ?? await _fallbackAccount(ref, bookId);
-    if (accountId == null) return;
-
-    // 流水校验要求「支出必须有分类」：规则没指定时，兜底到「其他」或第一个支出分类，
-    // 否则确认会静默失败（这是真机走查踩到的坑）。
-    String? categoryId = occ.categoryId;
-    if (categoryId == null && occ.type == 'expense') {
-      final List<Category> cats =
-          await ref.read(categoriesByKindProvider('expense').future);
-      categoryId = cats
-              .where((Category c) => c.name == '其他')
-              .map((Category c) => c.id)
-              .firstOrNull ??
-          (cats.isEmpty ? null : cats.first.id);
-    }
-    if (categoryId == null && occ.type == 'expense') {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('这条规则没有分类，请先指定再确认')),
-        );
-      }
-      return;
-    }
-
-    try {
-      await ref.read(recurringRepositoryProvider).confirmOccurrence(
-            occ.id,
-            accountId: accountId,
-            amountCents: cents,
-            categoryId: categoryId,
-          );
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('入账失败：$e')),
-        );
-      }
-      return;
-    }
-    // 入账后刷新流水/统计，并重排下一条提醒
-    refreshAfterWriteFromWidget(ref);
-    await ref.read(recurringSchedulerProvider).reschedule(bookId);
   }
 }
 
@@ -301,19 +247,26 @@ class _RuleCard extends ConsumerWidget {
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    rule.note.isEmpty ? _cadenceText(rule) : rule.note,
-                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: p.ink),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => context.push('/recurring/detail/${rule.id}'),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        rule.note.isEmpty ? _cadenceText(rule) : rule.note,
+                        style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: p.ink),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${_cadenceText(rule)} · $next · ${centsToYuan(rule.amountCents)}',
+                        style: TextStyle(fontSize: 12, color: p.ink2),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${_cadenceText(rule)} · $next · ${centsToYuan(rule.amountCents)}',
-                    style: TextStyle(fontSize: 12, color: p.ink2),
-                  ),
-                ],
+                ),
               ),
             ),
             Switch(
@@ -323,6 +276,11 @@ class _RuleCard extends ConsumerWidget {
                 refreshAfterWriteFromWidget(ref);
                 await ref.read(recurringSchedulerProvider).reschedule(rule.bookId);
               },
+            ),
+            IconButton(
+              tooltip: '编辑',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => context.push('/recurring/edit', extra: rule),
             ),
             IconButton(
               tooltip: '删除',
@@ -381,12 +339,9 @@ int _overdueDays(String dueDate) {
 
 String _nextText(RecurringRuleRow rule) {
   final RecurrenceSpec spec = RecurrenceSpec.fromRow(rule);
-  for (int i = 0; i < 400; i++) {
-    final String? d = occurrenceDate(spec, i);
-    if (d == null) return '规则不完整';
-    if (d.compareTo(dateKey(DateTime.now())) >= 0) return '下次 $d';
-  }
-  return '下次 —';
+  final String? d = nextDueOnOrAfter(spec, dateKey(DateTime.now()));
+  if (d == null) return '规则不完整';
+  return '下次 $d';
 }
 
 String _cadenceText(RecurringRuleRow rule) {
@@ -404,16 +359,4 @@ String _cadenceText(RecurringRuleRow rule) {
     default:
       return rule.cadence;
   }
-}
-
-int? _parseCents(String raw) {
-  final double? v = double.tryParse(raw.trim().replaceAll(',', ''));
-  if (v == null) return null;
-  return (v * 100).round();
-}
-
-Future<String?> _fallbackAccount(WidgetRef ref, String bookId) async {
-  final List<Account> all =
-      await ref.read(accountRepositoryProvider).listByBook(bookId);
-  return all.isEmpty ? null : all.first.id;
 }

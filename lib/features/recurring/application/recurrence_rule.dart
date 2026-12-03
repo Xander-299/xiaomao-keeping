@@ -155,9 +155,37 @@ String? latestDueOnOrBefore(RecurrenceSpec spec, String today) {
   return null;
 }
 
+/// 不早于 [date] 的最近一期（含当天）；规则字段不完整时返回 null。
+///
+/// 从「大致第几期」直接起算，而不是从第 0 期一路遍历 —— 规则放久以后
+/// （尤其 `every_n`，400 天以上的日常规则）会超过旧实现的 400 期上限，
+/// 那时既排不出下一次提醒，列表也会误显示「下次 —」。
+String? nextDueOnOrAfter(RecurrenceSpec spec, String date) {
+  int guess = _estimateIndex(spec, date);
+  if (guess < 0) guess = 0;
+
+  // 估算误差最多 ±1 期（周规则的首期可能落在首次到期日之后），
+  // 留 3 期余量；字段异常时 occurrenceDate 返回 null，直接判「规则不完整」。
+  final int start = guess > 0 ? guess - 1 : 0;
+  for (int i = start; i <= start + 3; i++) {
+    final String? d = occurrenceDate(spec, i);
+    if (d == null) return null;
+    if (d.compareTo(date) >= 0) return d;
+  }
+
+  // 极端配置（月日与首次到期日跨月等）再往后扫几期兜底，仍找不到就是 null。
+  for (int i = start + 4; i <= start + 12; i++) {
+    final String? d = occurrenceDate(spec, i);
+    if (d == null) return null;
+    if (d.compareTo(date) >= 0) return d;
+  }
+  return null;
+}
+
 /// 已生成到 [generatedThrough] 之后、且不晚于 [today] 的所有到期日（升序）。
 ///
-/// 「补跑」只用它算「还剩几期没处理」；真正落库仍由仓储逐期插入（幂等）。
+/// 从 [generatedThrough] 附近的期数起算，不再固定从第 0 期数起；
+/// 输出上限 400 期只用于防异常配置死循环，正常补跑落在区间内。
 List<String> dueDatesAfter(
   RecurrenceSpec spec,
   String? generatedThrough,
@@ -166,8 +194,13 @@ List<String> dueDatesAfter(
   final List<String> out = <String>[];
   if (today.compareTo(spec.firstDueDate) < 0) return out;
 
-  // 上限 400 期：防止规则配置异常（如 every_n=1 且首次到期日在 10 年前）时死循环。
-  for (int i = 0; i < 400; i++) {
+  int start = 0;
+  if (generatedThrough != null) {
+    final int idx = _indexAtOrBefore(spec, generatedThrough);
+    start = idx < 0 ? 0 : idx + 1;
+  }
+
+  for (int i = start; i < start + 400; i++) {
     final String? d = occurrenceDate(spec, i);
     if (d == null) break;
     if (d.compareTo(today) > 0) break;
@@ -176,6 +209,72 @@ List<String> dueDatesAfter(
     }
   }
   return out;
+}
+
+/// 「更早的 N 期未处理」：锚点 = 该规则**最早一条**已生成期。
+///
+/// 只算锚点之后、[today] 之前、且 [existingDates] 里没有的到期日
+/// —— 规则创建前 / 首次生成前的更早期不回溯，否则一条 2020 年首期的日结规则
+/// 一进详情页就要列出几千期。
+List<String> missingDueDates(
+  RecurrenceSpec spec,
+  Iterable<String> existingDates,
+  String today,
+) {
+  final Set<String> existing = existingDates.toSet();
+  if (existing.isEmpty) return <String>[];
+  String earliest = existing.first;
+  for (final String d in existing) {
+    if (d.compareTo(earliest) < 0) earliest = d;
+  }
+  return dueDatesAfter(spec, earliest, today)
+      .where((String d) => !existing.contains(d))
+      .toList();
+}
+
+/// 粗略估算 [date] 落在第几期（可能偏低/偏高 1 期，调用方负责校正）。
+int _estimateIndex(RecurrenceSpec spec, String date) {
+  final DateTime first = parseDateKey(spec.firstDueDate);
+  final DateTime target = parseDateKey(date);
+  switch (spec.cadence) {
+    case 'weekly':
+      return _daysBetween(spec.firstDueDate, date) ~/ 7;
+    case 'yearly':
+      return target.year - first.year;
+    case 'every_n':
+      final int n = spec.everyNDays ?? 0;
+      if (n <= 0) return -1;
+      return _daysBetween(spec.firstDueDate, date) ~/ n;
+    case 'monthly':
+      return (target.year - first.year) * 12 + (target.month - first.month);
+    default:
+      return -1;
+  }
+}
+
+/// 不晚于 [date] 的最后一期下标；连第 0 期都晚于 [date] 时返回 -1。
+int _indexAtOrBefore(RecurrenceSpec spec, String date) {
+  int i = _estimateIndex(spec, date);
+  if (i < 0) i = 0;
+
+  // 估算偏高：往回到第一期的日期 <= date。
+  while (i > 0) {
+    final String? current = occurrenceDate(spec, i);
+    if (current == null) return -1;
+    if (current.compareTo(date) <= 0) break;
+    i--;
+  }
+  final String? at = occurrenceDate(spec, i);
+  if (at == null || at.compareTo(date) > 0) return -1;
+
+  // 估算偏低：往前到下一期已经晚于 date 为止。
+  while (true) {
+    final String? next = occurrenceDate(spec, i + 1);
+    if (next == null || next.compareTo(date) > 0) break;
+    i++;
+    if (i > 100000) break;
+  }
+  return i;
 }
 
 /// 两个日期字符串之间相差的天数（[a] 早于 [b] 时为正）。
