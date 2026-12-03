@@ -9,7 +9,7 @@
 [![Flutter](https://img.shields.io/badge/Flutter-3.47.2-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)](#)
 [![Offline](https://img.shields.io/badge/%E6%95%B0%E6%8D%AE-100%25%20%E6%9C%AC%E5%9C%B0-FFB627)](#-数据边界)
-[![Tests](https://img.shields.io/badge/tests-1102%20passed%20%C2%B7%206%20skipped-2FC98A)](#-质量门禁)
+[![Tests](https://img.shields.io/badge/tests-1115%20passed%20%C2%B7%206%20skipped-2FC98A)](#-质量门禁)
 
 [**🌐 网页版介绍**](https://xander-299.github.io/xiaomao-keeping/) ·
 [**⬇ 下载 APK**](https://github.com/Xander-299/xiaomao-keeping/releases/latest) ·
@@ -65,7 +65,7 @@
 | **armeabi-v7a** | 32 位 ARM 老机型 | 35.2 MB | [下载][apk-armv7] |
 | **x86_64** | 模拟器 / Intel 设备 | 42.1 MB | [下载][apk-x64] |
 
-- 版本 **0.8.21**（周期账单：新建 / 编辑规则、详情与历史期、逾期逐期补记；每月 / 每周 / 每年 / 每 N 天自动生成「待确认」，到期通知、可选自动入账；三包同版本、同一把正式签名 `CN=yanxin`）
+- 版本 **0.8.22**（周期账单：新增「每月最后一个工作日」「每月第 N 个周 X」；新建 / 编辑规则、详情与历史期、逾期逐期补记；三包同版本、同一把正式签名 `CN=yanxin`）
   · 最低 **Android 7.0** · 全部包见 [Releases][releases]
 - 按手机架构选一个即可：不确定就选 **arm64-v8a**（近五年的手机都是它）
 - 装好后首次会弹 7 页新手引导；卸载即删除本机数据（开了云同步的话，云端副本可在「我的 → 云同步」注销），想留档请先「我的 → 数据导出」
@@ -260,7 +260,7 @@ flutter build apk --release --target-platform android-arm,android-arm64,android-
 | 维度 | 数据 |
 |---|---|
 | 代码量 | Dart **210 个源文件 / 49,767 行**（含 `part`）· Kotlin **16 个文件 / 2,848 行** |
-| 测试 | **117 个测试文件** · 实际展开 **1102 例**（CI 实跑 **1102 passed / 6 skipped**） |
+| 测试 | **117 个测试文件** · 实际展开 **1115 例**（CI 实跑 **1115 passed / 6 skipped**） |
 | 迭代 | **480+ 次提交** · **38 个版本 tag**（`v0.7.1` – `v0.7.17`、`v0.8.1` – `v0.8.21`） |
 | 验证环境 | MuMu 模拟器 + **Redmi K50 真机**（Android 14 / HyperOS，adb 全包走查）|
 | 性能基线 | 冷启动 **613.8 ms** · 热启动 **82.4 ms** · 常驻 **43.3 MB** · release APK（arm64）**40.4 MB** |
