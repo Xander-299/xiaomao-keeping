@@ -35,6 +35,7 @@ class _RecurringEditPageState extends ConsumerState<RecurringEditPage> {
   int _monthDay = DateTime.now().day;
   int _weeklyDay = DateTime.now().weekday;
   int _everyN = 14;
+  int _weekOfMonth = 1;
   bool _autoGenerate = false;
   late DateTime _firstDue = DateTime.now();
   TimeOfDay _reminder = const TimeOfDay(hour: 9, minute: 0);
@@ -54,6 +55,7 @@ class _RecurringEditPageState extends ConsumerState<RecurringEditPage> {
     _monthDay = r.monthDay ?? DateTime.now().day;
     _weeklyDay = r.weeklyDay ?? DateTime.now().weekday;
     _everyN = r.everyNDays ?? 14;
+    _weekOfMonth = r.weekOfMonth ?? 1;
     _firstDue = parseDateKey(r.firstDueDate);
     _reminder = _parseTime(r.reminderTime);
     _autoGenerate = r.autoGenerate;
@@ -155,6 +157,14 @@ class _RecurringEditPageState extends ConsumerState<RecurringEditPage> {
               DropdownMenuItem<String>(value: 'weekly', child: Text('每周')),
               DropdownMenuItem<String>(value: 'yearly', child: Text('每年')),
               DropdownMenuItem<String>(value: 'every_n', child: Text('每 N 天')),
+              DropdownMenuItem<String>(
+                value: 'monthly_last_workday',
+                child: Text('每月最后一个工作日'),
+              ),
+              DropdownMenuItem<String>(
+                value: 'monthly_nth_weekday',
+                child: Text('每月第 N 个周 X'),
+              ),
             ],
             onChanged: (String? v) => setState(() => _cadence = v ?? 'monthly'),
           ),
@@ -189,6 +199,35 @@ class _RecurringEditPageState extends ConsumerState<RecurringEditPage> {
               min: 1,
               max: 365,
               onChanged: (int v) => setState(() => _everyN = v),
+            ),
+          if (_cadence == 'monthly_nth_weekday') ...<Widget>[
+            _NumberField(
+              label: '当月第几个',
+              value: _weekOfMonth,
+              min: 1,
+              max: 5,
+              onChanged: (int v) => setState(() => _weekOfMonth = v),
+            ),
+            DropdownButtonFormField<int>(
+              initialValue: _weeklyDay,
+              decoration: const InputDecoration(labelText: '星期几'),
+              items: <DropdownMenuItem<int>>[
+                for (int d = 1; d <= 7; d++)
+                  DropdownMenuItem<int>(
+                    value: d,
+                    child: Text('周${weekdayText(d)}'),
+                  ),
+              ],
+              onChanged: (int? v) => setState(() => _weeklyDay = v ?? 1),
+            ),
+          ],
+          if (_cadence == 'monthly_last_workday')
+            Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 4),
+              child: Text(
+                '月末遇周六/周日会退到最近的工作日（只算周一到周五，不含法定节假日）。',
+                style: TextStyle(fontSize: 12, color: p.ink3),
+              ),
             ),
           const SizedBox(height: 8),
           ListTile(
@@ -261,7 +300,11 @@ class _RecurringEditPageState extends ConsumerState<RecurringEditPage> {
     final String cadence = _cadence;
     final int? monthDay =
         cadence == 'monthly' || cadence == 'yearly' ? _monthDay : null;
-    final int? weeklyDay = cadence == 'weekly' ? _weeklyDay : null;
+    final int? weeklyDay = cadence == 'weekly' || cadence == 'monthly_nth_weekday'
+        ? _weeklyDay
+        : null;
+    final int? weekOfMonth =
+        cadence == 'monthly_nth_weekday' ? _weekOfMonth : null;
     final int? yearlyMonth = cadence == 'yearly' ? _firstDue.month : null;
     final int? everyNDays = cadence == 'every_n' ? _everyN : null;
     final String reminderTime =
@@ -278,6 +321,7 @@ class _RecurringEditPageState extends ConsumerState<RecurringEditPage> {
           cadence: cadence,
           monthDay: monthDay,
           weeklyDay: weeklyDay,
+          weekOfMonth: weekOfMonth,
           yearlyMonth: yearlyMonth,
           everyNDays: everyNDays,
           firstDueDate: dateKey(_firstDue),
@@ -294,6 +338,7 @@ class _RecurringEditPageState extends ConsumerState<RecurringEditPage> {
           cadence: cadence,
           monthDay: monthDay,
           weeklyDay: weeklyDay,
+          weekOfMonth: weekOfMonth,
           yearlyMonth: yearlyMonth,
           everyNDays: everyNDays,
           firstDueDate: dateKey(_firstDue),

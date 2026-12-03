@@ -294,7 +294,7 @@ class _SummaryCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '${_cadenceText(rule)} · ${rule.paused ? '已暂停' : '下次 ${next ?? '—'}'}',
+            '${cadenceLabel(rule)} · ${rule.paused ? '已暂停' : '下次 ${next ?? '—'}'}',
             style: TextStyle(fontSize: 12.5, color: p.ink2),
           ),
           const SizedBox(height: 10),
@@ -463,19 +463,3 @@ class _HistoryRow extends StatelessWidget {
   }
 }
 
-String _cadenceText(RecurringRuleRow rule) {
-  switch (rule.cadence) {
-    case 'monthly':
-      return '每月 ${rule.monthDay ?? 1} 号';
-    case 'weekly':
-      const List<String> w = <String>['一', '二', '三', '四', '五', '六', '日'];
-      final int d = rule.weeklyDay ?? 1;
-      return '每周${w[(d - 1).clamp(0, 6)]}';
-    case 'yearly':
-      return '每年 ${rule.yearlyMonth ?? 1}-${rule.monthDay ?? 1}';
-    case 'every_n':
-      return '每 ${rule.everyNDays ?? 1} 天';
-    default:
-      return rule.cadence;
-  }
-}

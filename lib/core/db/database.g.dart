@@ -4678,6 +4678,17 @@ class $RecurringRulesTable extends RecurringRules
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _weekOfMonthMeta = const VerificationMeta(
+    'weekOfMonth',
+  );
+  @override
+  late final GeneratedColumn<int> weekOfMonth = GeneratedColumn<int>(
+    'week_of_month',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _monthDayMeta = const VerificationMeta(
     'monthDay',
   );
@@ -4827,6 +4838,7 @@ class $RecurringRulesTable extends RecurringRules
     note,
     cadence,
     weeklyDay,
+    weekOfMonth,
     monthDay,
     yearlyMonth,
     everyNDays,
@@ -4914,6 +4926,15 @@ class $RecurringRulesTable extends RecurringRules
       context.handle(
         _weeklyDayMeta,
         weeklyDay.isAcceptableOrUnknown(data['weekly_day']!, _weeklyDayMeta),
+      );
+    }
+    if (data.containsKey('week_of_month')) {
+      context.handle(
+        _weekOfMonthMeta,
+        weekOfMonth.isAcceptableOrUnknown(
+          data['week_of_month']!,
+          _weekOfMonthMeta,
+        ),
       );
     }
     if (data.containsKey('month_day')) {
@@ -5054,6 +5075,10 @@ class $RecurringRulesTable extends RecurringRules
         DriftSqlType.int,
         data['${effectivePrefix}weekly_day'],
       ),
+      weekOfMonth: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}week_of_month'],
+      ),
       monthDay: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}month_day'],
@@ -5130,11 +5155,14 @@ class RecurringRuleRow extends DataClass
   final String? accountId;
   final String note;
 
-  /// monthly | weekly | yearly | every_n
+  /// monthly | weekly | yearly | every_n | monthly_last_workday | monthly_nth_weekday
   final String cadence;
 
-  /// weekly 用：1=周一 … 7=周日（ISO）。
+  /// weekly 用：1=周一 … 7=周日（ISO）；`monthly_nth_weekday` 表示「周几」。
   final int? weeklyDay;
+
+  /// `monthly_nth_weekday` 用：1–5（当月第几个周 X）；不足 N 个时退到该月最后一个。
+  final int? weekOfMonth;
 
   /// monthly / yearly 用：1–31；小月与 2 月按「顺延到当月最后一天」处理。
   final int? monthDay;
@@ -5171,6 +5199,7 @@ class RecurringRuleRow extends DataClass
     required this.note,
     required this.cadence,
     this.weeklyDay,
+    this.weekOfMonth,
     this.monthDay,
     this.yearlyMonth,
     this.everyNDays,
@@ -5201,6 +5230,9 @@ class RecurringRuleRow extends DataClass
     map['cadence'] = Variable<String>(cadence);
     if (!nullToAbsent || weeklyDay != null) {
       map['weekly_day'] = Variable<int>(weeklyDay);
+    }
+    if (!nullToAbsent || weekOfMonth != null) {
+      map['week_of_month'] = Variable<int>(weekOfMonth);
     }
     if (!nullToAbsent || monthDay != null) {
       map['month_day'] = Variable<int>(monthDay);
@@ -5244,6 +5276,9 @@ class RecurringRuleRow extends DataClass
       weeklyDay: weeklyDay == null && nullToAbsent
           ? const Value.absent()
           : Value(weeklyDay),
+      weekOfMonth: weekOfMonth == null && nullToAbsent
+          ? const Value.absent()
+          : Value(weekOfMonth),
       monthDay: monthDay == null && nullToAbsent
           ? const Value.absent()
           : Value(monthDay),
@@ -5284,6 +5319,7 @@ class RecurringRuleRow extends DataClass
       note: serializer.fromJson<String>(json['note']),
       cadence: serializer.fromJson<String>(json['cadence']),
       weeklyDay: serializer.fromJson<int?>(json['weeklyDay']),
+      weekOfMonth: serializer.fromJson<int?>(json['weekOfMonth']),
       monthDay: serializer.fromJson<int?>(json['monthDay']),
       yearlyMonth: serializer.fromJson<int?>(json['yearlyMonth']),
       everyNDays: serializer.fromJson<int?>(json['everyNDays']),
@@ -5311,6 +5347,7 @@ class RecurringRuleRow extends DataClass
       'note': serializer.toJson<String>(note),
       'cadence': serializer.toJson<String>(cadence),
       'weeklyDay': serializer.toJson<int?>(weeklyDay),
+      'weekOfMonth': serializer.toJson<int?>(weekOfMonth),
       'monthDay': serializer.toJson<int?>(monthDay),
       'yearlyMonth': serializer.toJson<int?>(yearlyMonth),
       'everyNDays': serializer.toJson<int?>(everyNDays),
@@ -5336,6 +5373,7 @@ class RecurringRuleRow extends DataClass
     String? note,
     String? cadence,
     Value<int?> weeklyDay = const Value.absent(),
+    Value<int?> weekOfMonth = const Value.absent(),
     Value<int?> monthDay = const Value.absent(),
     Value<int?> yearlyMonth = const Value.absent(),
     Value<int?> everyNDays = const Value.absent(),
@@ -5358,6 +5396,7 @@ class RecurringRuleRow extends DataClass
     note: note ?? this.note,
     cadence: cadence ?? this.cadence,
     weeklyDay: weeklyDay.present ? weeklyDay.value : this.weeklyDay,
+    weekOfMonth: weekOfMonth.present ? weekOfMonth.value : this.weekOfMonth,
     monthDay: monthDay.present ? monthDay.value : this.monthDay,
     yearlyMonth: yearlyMonth.present ? yearlyMonth.value : this.yearlyMonth,
     everyNDays: everyNDays.present ? everyNDays.value : this.everyNDays,
@@ -5386,6 +5425,9 @@ class RecurringRuleRow extends DataClass
       note: data.note.present ? data.note.value : this.note,
       cadence: data.cadence.present ? data.cadence.value : this.cadence,
       weeklyDay: data.weeklyDay.present ? data.weeklyDay.value : this.weeklyDay,
+      weekOfMonth: data.weekOfMonth.present
+          ? data.weekOfMonth.value
+          : this.weekOfMonth,
       monthDay: data.monthDay.present ? data.monthDay.value : this.monthDay,
       yearlyMonth: data.yearlyMonth.present
           ? data.yearlyMonth.value
@@ -5423,6 +5465,7 @@ class RecurringRuleRow extends DataClass
           ..write('note: $note, ')
           ..write('cadence: $cadence, ')
           ..write('weeklyDay: $weeklyDay, ')
+          ..write('weekOfMonth: $weekOfMonth, ')
           ..write('monthDay: $monthDay, ')
           ..write('yearlyMonth: $yearlyMonth, ')
           ..write('everyNDays: $everyNDays, ')
@@ -5450,6 +5493,7 @@ class RecurringRuleRow extends DataClass
     note,
     cadence,
     weeklyDay,
+    weekOfMonth,
     monthDay,
     yearlyMonth,
     everyNDays,
@@ -5476,6 +5520,7 @@ class RecurringRuleRow extends DataClass
           other.note == this.note &&
           other.cadence == this.cadence &&
           other.weeklyDay == this.weeklyDay &&
+          other.weekOfMonth == this.weekOfMonth &&
           other.monthDay == this.monthDay &&
           other.yearlyMonth == this.yearlyMonth &&
           other.everyNDays == this.everyNDays &&
@@ -5500,6 +5545,7 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
   final Value<String> note;
   final Value<String> cadence;
   final Value<int?> weeklyDay;
+  final Value<int?> weekOfMonth;
   final Value<int?> monthDay;
   final Value<int?> yearlyMonth;
   final Value<int?> everyNDays;
@@ -5523,6 +5569,7 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
     this.note = const Value.absent(),
     this.cadence = const Value.absent(),
     this.weeklyDay = const Value.absent(),
+    this.weekOfMonth = const Value.absent(),
     this.monthDay = const Value.absent(),
     this.yearlyMonth = const Value.absent(),
     this.everyNDays = const Value.absent(),
@@ -5547,6 +5594,7 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
     this.note = const Value.absent(),
     required String cadence,
     this.weeklyDay = const Value.absent(),
+    this.weekOfMonth = const Value.absent(),
     this.monthDay = const Value.absent(),
     this.yearlyMonth = const Value.absent(),
     this.everyNDays = const Value.absent(),
@@ -5578,6 +5626,7 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
     Expression<String>? note,
     Expression<String>? cadence,
     Expression<int>? weeklyDay,
+    Expression<int>? weekOfMonth,
     Expression<int>? monthDay,
     Expression<int>? yearlyMonth,
     Expression<int>? everyNDays,
@@ -5602,6 +5651,7 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
       if (note != null) 'note': note,
       if (cadence != null) 'cadence': cadence,
       if (weeklyDay != null) 'weekly_day': weeklyDay,
+      if (weekOfMonth != null) 'week_of_month': weekOfMonth,
       if (monthDay != null) 'month_day': monthDay,
       if (yearlyMonth != null) 'yearly_month': yearlyMonth,
       if (everyNDays != null) 'every_n_days': everyNDays,
@@ -5628,6 +5678,7 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
     Value<String>? note,
     Value<String>? cadence,
     Value<int?>? weeklyDay,
+    Value<int?>? weekOfMonth,
     Value<int?>? monthDay,
     Value<int?>? yearlyMonth,
     Value<int?>? everyNDays,
@@ -5652,6 +5703,7 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
       note: note ?? this.note,
       cadence: cadence ?? this.cadence,
       weeklyDay: weeklyDay ?? this.weeklyDay,
+      weekOfMonth: weekOfMonth ?? this.weekOfMonth,
       monthDay: monthDay ?? this.monthDay,
       yearlyMonth: yearlyMonth ?? this.yearlyMonth,
       everyNDays: everyNDays ?? this.everyNDays,
@@ -5697,6 +5749,9 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
     }
     if (weeklyDay.present) {
       map['weekly_day'] = Variable<int>(weeklyDay.value);
+    }
+    if (weekOfMonth.present) {
+      map['week_of_month'] = Variable<int>(weekOfMonth.value);
     }
     if (monthDay.present) {
       map['month_day'] = Variable<int>(monthDay.value);
@@ -5752,6 +5807,7 @@ class RecurringRulesCompanion extends UpdateCompanion<RecurringRuleRow> {
           ..write('note: $note, ')
           ..write('cadence: $cadence, ')
           ..write('weeklyDay: $weeklyDay, ')
+          ..write('weekOfMonth: $weekOfMonth, ')
           ..write('monthDay: $monthDay, ')
           ..write('yearlyMonth: $yearlyMonth, ')
           ..write('everyNDays: $everyNDays, ')
@@ -8895,6 +8951,7 @@ typedef $$RecurringRulesTableCreateCompanionBuilder =
       Value<String> note,
       required String cadence,
       Value<int?> weeklyDay,
+      Value<int?> weekOfMonth,
       Value<int?> monthDay,
       Value<int?> yearlyMonth,
       Value<int?> everyNDays,
@@ -8920,6 +8977,7 @@ typedef $$RecurringRulesTableUpdateCompanionBuilder =
       Value<String> note,
       Value<String> cadence,
       Value<int?> weeklyDay,
+      Value<int?> weekOfMonth,
       Value<int?> monthDay,
       Value<int?> yearlyMonth,
       Value<int?> everyNDays,
@@ -8986,6 +9044,11 @@ class $$RecurringRulesTableFilterComposer
 
   ColumnFilters<int> get weeklyDay => $composableBuilder(
     column: $table.weeklyDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get weekOfMonth => $composableBuilder(
+    column: $table.weekOfMonth,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9104,6 +9167,11 @@ class $$RecurringRulesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get weekOfMonth => $composableBuilder(
+    column: $table.weekOfMonth,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get monthDay => $composableBuilder(
     column: $table.monthDay,
     builder: (column) => ColumnOrderings(column),
@@ -9205,6 +9273,11 @@ class $$RecurringRulesTableAnnotationComposer
   GeneratedColumn<int> get weeklyDay =>
       $composableBuilder(column: $table.weeklyDay, builder: (column) => column);
 
+  GeneratedColumn<int> get weekOfMonth => $composableBuilder(
+    column: $table.weekOfMonth,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get monthDay =>
       $composableBuilder(column: $table.monthDay, builder: (column) => column);
 
@@ -9298,6 +9371,7 @@ class $$RecurringRulesTableTableManager
                 Value<String> note = const Value.absent(),
                 Value<String> cadence = const Value.absent(),
                 Value<int?> weeklyDay = const Value.absent(),
+                Value<int?> weekOfMonth = const Value.absent(),
                 Value<int?> monthDay = const Value.absent(),
                 Value<int?> yearlyMonth = const Value.absent(),
                 Value<int?> everyNDays = const Value.absent(),
@@ -9321,6 +9395,7 @@ class $$RecurringRulesTableTableManager
                 note: note,
                 cadence: cadence,
                 weeklyDay: weeklyDay,
+                weekOfMonth: weekOfMonth,
                 monthDay: monthDay,
                 yearlyMonth: yearlyMonth,
                 everyNDays: everyNDays,
@@ -9346,6 +9421,7 @@ class $$RecurringRulesTableTableManager
                 Value<String> note = const Value.absent(),
                 required String cadence,
                 Value<int?> weeklyDay = const Value.absent(),
+                Value<int?> weekOfMonth = const Value.absent(),
                 Value<int?> monthDay = const Value.absent(),
                 Value<int?> yearlyMonth = const Value.absent(),
                 Value<int?> everyNDays = const Value.absent(),
@@ -9369,6 +9445,7 @@ class $$RecurringRulesTableTableManager
                 note: note,
                 cadence: cadence,
                 weeklyDay: weeklyDay,
+                weekOfMonth: weekOfMonth,
                 monthDay: monthDay,
                 yearlyMonth: yearlyMonth,
                 everyNDays: everyNDays,
