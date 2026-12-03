@@ -9,7 +9,7 @@
 [![Flutter](https://img.shields.io/badge/Flutter-3.47.2-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)](#)
 [![Offline](https://img.shields.io/badge/%E6%95%B0%E6%8D%AE-100%25%20%E6%9C%AC%E5%9C%B0-FFB627)](#-数据边界)
-[![Tests](https://img.shields.io/badge/tests-1088%20passed%20%C2%B7%206%20skipped-2FC98A)](#-质量门禁)
+[![Tests](https://img.shields.io/badge/tests-1102%20passed%20%C2%B7%206%20skipped-2FC98A)](#-质量门禁)
 
 [**🌐 网页版介绍**](https://xander-299.github.io/xiaomao-keeping/) ·
 [**⬇ 下载 APK**](https://github.com/Xander-299/xiaomao-keeping/releases/latest) ·
@@ -260,7 +260,7 @@ flutter build apk --release --target-platform android-arm,android-arm64,android-
 | 维度 | 数据 |
 |---|---|
 | 代码量 | Dart **210 个源文件 / 49,767 行**（含 `part`）· Kotlin **16 个文件 / 2,848 行** |
-| 测试 | **117 个测试文件** · 实际展开 **1088 例**（CI 实跑 **1088 passed / 6 skipped**） |
+| 测试 | **117 个测试文件** · 实际展开 **1102 例**（CI 实跑 **1102 passed / 6 skipped**） |
 | 迭代 | **470+ 次提交** · **37 个版本 tag**（`v0.7.1` – `v0.7.17`、`v0.8.1` – `v0.8.20`） |
 | 验证环境 | MuMu 模拟器 + **Redmi K50 真机**（Android 14 / HyperOS，adb 全包走查）|
 | 性能基线 | 冷启动 **613.8 ms** · 热启动 **82.4 ms** · 常驻 **43.3 MB** · release APK（arm64）**40.4 MB** |
