@@ -124,4 +124,48 @@ void main() {
     expect(occurrences.single.dueDate, dateKey(DateTime.now()));
     expect(occurrences.single.status, 'pending');
   });
+
+  testWidgets('新建「每月第 2 个周二」：weekOfMonth / weeklyDay 落库',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(wrap());
+    await tester.pumpAndSettle();
+    unawaited(GoRouter.of(tester.element(find.text('home'))).push('/edit'));
+    await tester.pumpAndSettle();
+
+    // 重复方式 → 每月第 N 个周 X
+    await tester.tap(find.text('每月同一天'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('每月第 N 个周 X').last);
+    await tester.pumpAndSettle();
+
+    // 当月第几个：+1（默认 1 → 2）
+    await tester.tap(find.byIcon(Icons.add_circle_outline_rounded).first);
+    await tester.pumpAndSettle();
+
+    // 星期几 → 周二（默认选中「今天」的星期，按类型找这个下拉）
+    final Finder weekdayField = find.byType(DropdownButtonFormField<int>);
+    await tester.ensureVisible(weekdayField);
+    await tester.pumpAndSettle();
+    await tester.tap(weekdayField);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('周二').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+
+    final List<RecurringRuleRow> rules = await repo.listRules(bookId);
+    expect(rules, hasLength(1));
+    expect(rules.single.cadence, 'monthly_nth_weekday');
+    expect(rules.single.weekOfMonth, 2);
+    expect(rules.single.weeklyDay, 2);
+    // 默认首次到期日 = 今天，补跑会按规则算本月第 2 个周二
+    final List<RecurringOccurrenceRow> occ =
+        await repo.occurrencesOfRule(rules.single.id);
+    expect(occ.length, lessThanOrEqualTo(1));
+    if (occ.isNotEmpty) {
+      final DateTime due = parseDateKey(occ.single.dueDate);
+      expect(due.weekday, DateTime.tuesday);
+    }
+  });
 }

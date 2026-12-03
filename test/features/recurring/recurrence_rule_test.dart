@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:yanxin/core/db/database.dart';
 import 'package:yanxin/features/recurring/application/recurrence_rule.dart';
 
 void main() {
@@ -105,6 +106,132 @@ void main() {
           RecurrenceSpec(cadence: 'monthly', firstDueDate: '2026-01-31', monthDay: 31);
       expect(latestDueOnOrBefore(s, '2026-02-28'), '2026-02-28');
       expect(latestDueOnOrBefore(s, '2026-02-27'), '2026-01-31');
+    });
+  });
+
+  group('每月最后一个工作日', () {
+    test('月末是工作日 → 就是当天', () {
+      const RecurrenceSpec spec = RecurrenceSpec(
+        cadence: 'monthly_last_workday',
+        firstDueDate: '2026-12-31',
+      );
+      expect(occurrenceDate(spec, 0), '2026-12-31'); // 周四
+      expect(occurrenceDate(spec, 1), '2027-01-29'); // 1 月末是周日 → 退到周五
+    });
+
+    test('月末周六/周日都退到周五，不会退到上个月', () {
+      const RecurrenceSpec spec = RecurrenceSpec(
+        cadence: 'monthly_last_workday',
+        firstDueDate: '2026-05-31',
+      );
+      expect(occurrenceDate(spec, 0), '2026-05-29'); // 5/31 周日
+      expect(occurrenceDate(spec, 1), '2026-06-30'); // 6/30 周二
+      expect(occurrenceDate(spec, 5), '2026-10-30'); // 10/31 周六
+    });
+
+    test('2 月：闰年 2-29（周内）/ 平年 2-28（周日）', () {
+      const RecurrenceSpec leap = RecurrenceSpec(
+        cadence: 'monthly_last_workday',
+        firstDueDate: '2028-02-29',
+      );
+      expect(occurrenceDate(leap, 0), '2028-02-29'); // 周二
+      const RecurrenceSpec flat = RecurrenceSpec(
+        cadence: 'monthly_last_workday',
+        firstDueDate: '2027-02-28',
+      );
+      expect(occurrenceDate(flat, 0), '2027-02-26'); // 2/28 周日
+    });
+
+    test('latestDueOnOrBefore 与 nextDueOnOrAfter 都跟规则走', () {
+      const RecurrenceSpec spec = RecurrenceSpec(
+        cadence: 'monthly_last_workday',
+        firstDueDate: '2026-05-31',
+      );
+      expect(latestDueOnOrBefore(spec, '2026-05-31'), '2026-05-29');
+      expect(latestDueOnOrBefore(spec, '2026-05-28'), isNull);
+      expect(nextDueOnOrAfter(spec, '2026-05-30'), '2026-06-30');
+    });
+  });
+
+  group('每月第 N 个周 X', () {
+    const RecurrenceSpec secondTuesday = RecurrenceSpec(
+      cadence: 'monthly_nth_weekday',
+      firstDueDate: '2026-12-01',
+      weeklyDay: 2,
+      weekOfMonth: 2,
+    );
+
+    test('第 2 个周二', () {
+      expect(occurrenceDate(secondTuesday, 0), '2026-12-08');
+      expect(occurrenceDate(secondTuesday, 1), '2027-01-12');
+    });
+
+    test('当月有第 5 个 → 就是第 5 个；没有 → 退到最后一个同 weekday', () {
+      const RecurrenceSpec fifth = RecurrenceSpec(
+        cadence: 'monthly_nth_weekday',
+        firstDueDate: '2026-12-01',
+        weeklyDay: 2,
+        weekOfMonth: 5,
+      );
+      expect(occurrenceDate(fifth, 0), '2026-12-29'); // 12 月有第 5 个周二
+      expect(occurrenceDate(fifth, 1), '2027-01-26'); // 1 月只有 4 个 → 退到最后一个周二
+    });
+
+    test('期序严格递增（含「退到最后一周」的月份）', () {
+      const RecurrenceSpec fifth = RecurrenceSpec(
+        cadence: 'monthly_nth_weekday',
+        firstDueDate: '2026-12-01',
+        weeklyDay: 2,
+        weekOfMonth: 5,
+      );
+      String? prev;
+      for (int i = 0; i < 24; i++) {
+        final String? d = occurrenceDate(fifth, i);
+        expect(d, isNotNull);
+        if (prev != null) expect(d!.compareTo(prev), greaterThan(0));
+        prev = d;
+      }
+    });
+
+    test('字段缺失 → null（不崩）', () {
+      const RecurrenceSpec spec = RecurrenceSpec(
+        cadence: 'monthly_nth_weekday',
+        firstDueDate: '2026-12-01',
+      );
+      // 默认按首次到期日所在 weekday + 第 1 个，仍应算得出来
+      expect(occurrenceDate(spec, 0), isNotNull);
+
+      const RecurrenceSpec bad = RecurrenceSpec(
+        cadence: 'monthly_nth_weekday',
+        firstDueDate: '2026-12-01',
+        weeklyDay: 9,
+      );
+      expect(occurrenceDate(bad, 0), isNull);
+    });
+
+    test('文案', () {
+      expect(
+        cadenceLabel(
+          const RecurringRuleRow(
+            id: 'r',
+            bookId: 'b',
+            type: 'expense',
+            amountCents: 100,
+            note: '',
+            cadence: 'monthly_nth_weekday',
+            weeklyDay: 2,
+            weekOfMonth: 2,
+            firstDueDate: '2026-12-01',
+            reminderTime: '09:00',
+            autoGenerate: false,
+            paused: false,
+            createdAt: 0,
+            updatedAt: 0,
+            dirty: 0,
+          ),
+        ),
+        '每月第 2 个周二',
+      );
     });
   });
 

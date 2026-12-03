@@ -256,12 +256,12 @@ class _RuleCard extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        rule.note.isEmpty ? _cadenceText(rule) : rule.note,
+                        rule.note.isEmpty ? cadenceLabel(rule) : rule.note,
                         style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: p.ink),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${_cadenceText(rule)} · $next · ${centsToYuan(rule.amountCents)}',
+                        '${cadenceLabel(rule)} · $next · ${centsToYuan(rule.amountCents)}',
                         style: TextStyle(fontSize: 12, color: p.ink2),
                       ),
                     ],
@@ -344,19 +344,3 @@ String _nextText(RecurringRuleRow rule) {
   return '下次 $d';
 }
 
-String _cadenceText(RecurringRuleRow rule) {
-  switch (rule.cadence) {
-    case 'monthly':
-      return '每月 ${rule.monthDay ?? 1} 号';
-    case 'weekly':
-      const List<String> w = <String>['一', '二', '三', '四', '五', '六', '日'];
-      final int d = rule.weeklyDay ?? 1;
-      return '每周${w[(d - 1).clamp(0, 6)]}';
-    case 'yearly':
-      return '每年 ${rule.yearlyMonth ?? 1}-${rule.monthDay ?? 1}';
-    case 'every_n':
-      return '每 ${rule.everyNDays ?? 1} 天';
-    default:
-      return rule.cadence;
-  }
-}

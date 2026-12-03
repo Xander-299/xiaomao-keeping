@@ -161,6 +161,35 @@ void main() {
     expect(after.reminderTime, '08:30');
   });
 
+  test('v1.1 新周期：weekOfMonth 落库，改回 monthly 时被清空', () async {
+    final RecurringRuleRow r = await repo.createRule(
+      bookId: bookId,
+      type: 'expense',
+      amountCents: 9900,
+      cadence: 'monthly_nth_weekday',
+      weeklyDay: 2,
+      weekOfMonth: 2,
+      firstDueDate: '2026-12-01',
+      categoryId: categoryId,
+      accountId: accountId,
+      note: '会员费',
+    );
+    expect(r.cadence, 'monthly_nth_weekday');
+    expect(r.weeklyDay, 2);
+    expect(r.weekOfMonth, 2);
+
+    // 编辑成「每月最后一个工作日」：四个周期字段整体替换，weekOfMonth 必须被清掉。
+    await repo.updateRule(
+      r.id,
+      cadence: 'monthly_last_workday',
+      replaceRecurrence: true,
+    );
+    final RecurringRuleRow after = (await repo.findRule(r.id))!;
+    expect(after.cadence, 'monthly_last_workday');
+    expect(after.weekOfMonth, isNull);
+    expect(after.weeklyDay, isNull);
+  });
+
   test('ensureOccurrenceForDate：按当前规则拍快照，重复调用幂等', () async {
     final r = await newRule();
     await repo.updateRule(r.id, amountCents: 88800, note: '新备注');
