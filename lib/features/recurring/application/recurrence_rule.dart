@@ -46,12 +46,65 @@ int _clampDay(int year, int month, int day) {
   return day > max ? max : day;
 }
 
+/// 当月**最后一个工作日**（只认周一到周五，不含法定节假日）。
+///
+/// 月末落在周六/周日就往前退，最多退两天 —— 不会退到上个月。
+DateTime lastWorkdayOfMonth(int year, int month) {
+  int day = daysInMonth(year, month);
+  DateTime d = DateTime(year, month, day, 12);
+  while (d.weekday == DateTime.saturday || d.weekday == DateTime.sunday) {
+    day--;
+    d = DateTime(year, month, day, 12);
+  }
+  return d;
+}
+
+/// 当月第 [week] 个 [weekday]（1=周一…7=周日）。
+///
+/// 当月不足 [week] 个时**退到该月最后一个同 weekday**：不跳月，也保持期序单调递增
+/// （`_indexAtOrBefore` 依赖这一点）。[week] 取 1–5。
+DateTime nthWeekdayOfMonth(int year, int month, int week, int weekday) {
+  final DateTime first = DateTime(year, month, 1, 12);
+  // Dart 的 % 对正除数恒为非负：first.weekday 1..7，weekday 1..7 → delta 0..6。
+  final int delta = (weekday - first.weekday) % 7;
+  final int day = 1 + delta + 7 * (week.clamp(1, 5) - 1);
+  final int max = daysInMonth(year, month);
+  return DateTime(year, month, day > max ? day - 7 : day, 12);
+}
+
+/// 规则的人话描述 —— 列表页与详情页共用这一处，别再各写一份。
+String cadenceLabel(RecurringRuleRow rule) {
+  switch (rule.cadence) {
+    case 'monthly':
+      return '每月 ${rule.monthDay ?? 1} 号';
+    case 'weekly':
+      return '每周${weekdayText(rule.weeklyDay ?? 1)}';
+    case 'yearly':
+      return '每年 ${rule.yearlyMonth ?? 1}-${rule.monthDay ?? 1}';
+    case 'every_n':
+      return '每 ${rule.everyNDays ?? 1} 天';
+    case 'monthly_last_workday':
+      return '每月最后一个工作日';
+    case 'monthly_nth_weekday':
+      return '每月第 ${rule.weekOfMonth ?? 1} 个周${weekdayText(rule.weeklyDay ?? 1)}';
+    default:
+      return rule.cadence;
+  }
+}
+
+/// 1=周一 … 7=周日 → 「一」…「日」。
+String weekdayText(int weekday) {
+  const List<String> names = <String>['一', '二', '三', '四', '五', '六', '日'];
+  return names[(weekday - 1).clamp(0, 6)];
+}
+
 /// 规则的最小视图（避免纯函数依赖整行 drift 对象）。
 class RecurrenceSpec {
   const RecurrenceSpec({
     required this.cadence,
     required this.firstDueDate,
     this.weeklyDay,
+    this.weekOfMonth,
     this.monthDay,
     this.yearlyMonth,
     this.everyNDays,
@@ -62,6 +115,7 @@ class RecurrenceSpec {
         cadence: row.cadence,
         firstDueDate: row.firstDueDate,
         weeklyDay: row.weeklyDay,
+        weekOfMonth: row.weekOfMonth,
         monthDay: row.monthDay,
         yearlyMonth: row.yearlyMonth,
         everyNDays: row.everyNDays,
@@ -71,8 +125,11 @@ class RecurrenceSpec {
   final String cadence;
   final String firstDueDate;
 
-  /// 1=周一 … 7=周日。
+  /// 1=周一 … 7=周日；`monthly_nth_weekday` 表示「周几」。
   final int? weeklyDay;
+
+  /// `monthly_nth_weekday` 用：1–5（当月第几个周 X）。
+  final int? weekOfMonth;
 
   /// 1–31。
   final int? monthDay;
@@ -119,6 +176,22 @@ String? occurrenceDate(RecurrenceSpec spec, int index) {
       final int n = spec.everyNDays ?? 0;
       if (n <= 0) return null;
       return dateKey(first.add(Duration(days: n * index)));
+
+    case 'monthly_last_workday':
+      // 当月最后一天若是周六/周日就往前退到最近的工作日（只认周一到周五）。
+      final int totalMonth = first.year * 12 + (first.month - 1) + index;
+      return dateKey(
+        lastWorkdayOfMonth(totalMonth ~/ 12, totalMonth % 12 + 1),
+      );
+
+    case 'monthly_nth_weekday':
+      final int wd = spec.weeklyDay ?? first.weekday;
+      final int week = spec.weekOfMonth ?? 1;
+      if (wd < 1 || wd > 7 || week < 1 || week > 5) return null;
+      final int nthMonth = first.year * 12 + (first.month - 1) + index;
+      return dateKey(
+        nthWeekdayOfMonth(nthMonth ~/ 12, nthMonth % 12 + 1, week, wd),
+      );
 
     default:
       return null;
@@ -245,7 +318,10 @@ int _estimateIndex(RecurrenceSpec spec, String date) {
       final int n = spec.everyNDays ?? 0;
       if (n <= 0) return -1;
       return _daysBetween(spec.firstDueDate, date) ~/ n;
+    // 两种 v1.1 的新周期都按月推进，估算公式与 monthly 相同。
     case 'monthly':
+    case 'monthly_last_workday':
+    case 'monthly_nth_weekday':
       return (target.year - first.year) * 12 + (target.month - first.month);
     default:
       return -1;

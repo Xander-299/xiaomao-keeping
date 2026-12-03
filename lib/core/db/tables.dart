@@ -290,11 +290,14 @@ class RecurringRules extends Table {
 
   TextColumn get note => text().withDefault(const Constant(''))();
 
-  /// monthly | weekly | yearly | every_n
+  /// monthly | weekly | yearly | every_n | monthly_last_workday | monthly_nth_weekday
   TextColumn get cadence => text()();
 
-  /// weekly 用：1=周一 … 7=周日（ISO）。
+  /// weekly 用：1=周一 … 7=周日（ISO）；`monthly_nth_weekday` 表示「周几」。
   IntColumn get weeklyDay => integer().nullable()();
+
+  /// `monthly_nth_weekday` 用：1–5（当月第几个周 X）；不足 N 个时退到该月最后一个。
+  IntColumn get weekOfMonth => integer().nullable()();
 
   /// monthly / yearly 用：1–31；小月与 2 月按「顺延到当月最后一天」处理。
   IntColumn get monthDay => integer().nullable()();
@@ -333,7 +336,10 @@ class RecurringRules extends Table {
   @override
   List<String> get customConstraints => <String>[
         'CHECK (amount_cents > 0)',
-        "CHECK (cadence IN ('monthly','weekly','yearly','every_n'))",
+        // v9 起多两种：每月最后一个工作日 / 每月第 N 个周 X。
+        // ⚠️ SQLite 改不了 CHECK：老库靠 v9 的 alterTable 重建表（见 database.dart）。
+        "CHECK (cadence IN ('monthly','weekly','yearly','every_n',"
+            "'monthly_last_workday','monthly_nth_weekday'))",
         "CHECK (type IN ('expense','income'))",
       ];
 }

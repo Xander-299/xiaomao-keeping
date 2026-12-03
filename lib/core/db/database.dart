@@ -42,7 +42,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -141,6 +141,39 @@ class AppDatabase extends _$AppDatabase {
             }
             for (final sql in kSchemaV8Indexes) {
               await customStatement(sql);
+            }
+          }
+          if (from < 9) {
+            // v9：周期规则加一列（F7.23 v1.1 的「第 N 个周 X」）。
+            //
+            // ⚠️ 不能只 `addColumn`：v8 表上有 `CHECK (cadence IN (…4 种))`，
+            // SQLite 改不了约束 → 新 cadence 会被库直接拒绝（SqliteException 275）。
+            // 所以走 `alterTable` 重建：drift 按当前定义建新表、搬列名交集的数据、
+            // 新列（可空）填 NULL，再换名。数据一条不丢，代价只是这一张表重写一次。
+            if (!await _columnExists('recurring_rules', 'week_of_month')) {
+              // 手写重建（不用 drift 的实验性 TableMigration）：
+              // 改名 → 按当前定义建新表 → 搬列名交集 → 删旧表。
+              await customStatement(
+                'ALTER TABLE recurring_rules RENAME TO recurring_rules_v8',
+              );
+              await m.createTable(recurringRules);
+              await customStatement(
+                'INSERT INTO recurring_rules ('
+                'id, book_id, type, amount_cents, category_id, account_id, note, '
+                'cadence, weekly_day, month_day, yearly_month, every_n_days, '
+                'first_due_date, reminder_time, auto_generate, paused, '
+                'owner_id, created_at, updated_at, deleted_at, dirty'
+                ') SELECT '
+                'id, book_id, type, amount_cents, category_id, account_id, note, '
+                'cadence, weekly_day, month_day, yearly_month, every_n_days, '
+                'first_due_date, reminder_time, auto_generate, paused, '
+                'owner_id, created_at, updated_at, deleted_at, dirty '
+                'FROM recurring_rules_v8',
+              );
+              await customStatement('DROP TABLE recurring_rules_v8');
+              // 旧表 DROP 时它自己的索引一起没了 → 只重建**规则表**那条
+              // （期表的两条索引属于另一张表，不受影响）。
+              await customStatement(kSchemaV8RecurringRulesIndex);
             }
           }
         },

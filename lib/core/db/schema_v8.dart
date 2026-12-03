@@ -8,6 +8,12 @@
 /// - `(book_id, status, due_date)`：首页/周期页查「今天待确认」「逾期未处理」走这条。
 library;
 
+/// 规则表那条索引单独命名：v9 重建 `recurring_rules` 之后要重新建它。
+const String kSchemaV8RecurringRulesIndex =
+    'CREATE INDEX IF NOT EXISTS idx_recurring_rules_book '
+    'ON recurring_rules(book_id, paused) '
+    'WHERE deleted_at IS NULL';
+
 /// v8 的索引 DDL（ADR-9：索引一律原始 SQL）。
 const kSchemaV8Indexes = <String>[
   'CREATE UNIQUE INDEX IF NOT EXISTS idx_recurring_occ_rule_due '
@@ -15,7 +21,5 @@ const kSchemaV8Indexes = <String>[
       'WHERE deleted_at IS NULL',
   'CREATE INDEX IF NOT EXISTS idx_recurring_occ_book_status_due '
       'ON recurring_occurrences(book_id, status, due_date)',
-  'CREATE INDEX IF NOT EXISTS idx_recurring_rules_book '
-      'ON recurring_rules(book_id, paused) '
-      'WHERE deleted_at IS NULL',
+  kSchemaV8RecurringRulesIndex,
 ];

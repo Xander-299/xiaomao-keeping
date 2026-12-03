@@ -86,4 +86,34 @@ void main() {
     expect(find.text('待确认 2'), findsOneWidget);
     expect(find.text('还有 1 期未处理'), findsOneWidget);
   });
+
+  testWidgets('v1.1：两种新周期的文案', (WidgetTester tester) async {
+    final String bookId = (await BookRepository(db).ensureDefaultBook()).id;
+    final RecurringRepository repo =
+        RecurringRepository(db, TransactionRepository(db));
+    await repo.createRule(
+      bookId: bookId,
+      type: 'expense',
+      amountCents: 150000,
+      cadence: 'monthly_last_workday',
+      firstDueDate: '2026-12-31',
+      note: '房租',
+    );
+    await repo.createRule(
+      bookId: bookId,
+      type: 'expense',
+      amountCents: 9900,
+      cadence: 'monthly_nth_weekday',
+      weeklyDay: 2,
+      weekOfMonth: 2,
+      firstDueDate: '2026-12-01',
+      note: '会员费',
+    );
+
+    await tester.pumpWidget(wrap());
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('每月最后一个工作日'), findsWidgets);
+    expect(find.textContaining('每月第 2 个周二'), findsWidgets);
+  });
 }
