@@ -14,15 +14,9 @@ import 'package:yanxin/data/repositories/transaction_repository.dart';
 
 import '../../helpers/pick_category.dart';
 import '../../helpers/pump_app.dart';
+import '../../helpers/record_page_ui.dart';
 
-/// 金额键盘上的某个键。
-///
-/// ⚠️ 不能只按文本找：`AmountKeyboard` 顶部的金额显示区也在同一个子树里，
-/// 输入 '8' 之后 `find.text('8')` 会同时命中「显示区」和「按键」→ tap 报多命中。
-/// 按键外面包着 `ToonPress`，显示区没有 → 用 `widgetWithText` 精确定位。
-Finder _key(String label) => find.widgetWithText(ToonPress, label);
-
-/// 点底部**吸底**的主按钮 —— F7.9 起这是全页唯一的保存入口。
+/// 点键盘上的「保存」—— F7.24 起这是页内唯一的保存入口。
 ///
 /// 历史坑（F7.7–F7.8 时期，顶部 AppBar 还有个「保存」，现已移除）：
 /// **不能**写 `tester.tap(find.widgetWithText(AppBar, '保存'))` —— 那个 finder
@@ -32,10 +26,7 @@ Finder _key(String label) => find.widgetWithText(ToonPress, label);
 ///
 /// ⚠️ 吸底按钮**不在 `Scrollable` 内**（它是滚动区的兄弟节点），
 /// `ensureVisible` 会因 `Scrollable.of` 返回 null 而抛错 → 直接 tap。
-Future<void> _tapSave(WidgetTester tester) async {
-  await tester.tap(find.widgetWithText(ToonButton, '记一笔'));
-  await tester.pumpAndSettle();
-}
+Future<void> _tapSave(WidgetTester tester) => tapRecordSave(tester);
 
 /// 造账本（自带「现金」）+ 第二个账户「招行」。
 Future<({String bookId, String bankId})> _seed(AppDatabase db) async {
@@ -66,12 +57,10 @@ void main() {
     await tester.tap(find.byTooltip('记一笔'));
     await tester.pumpAndSettle();
 
-    // 1) 默认账户 = 列表首个（老行为不变）
-    expect(find.text('账户'), findsOneWidget);
+    // 1) 默认账户 = 列表首个（老行为不变）：chip 上直接显示账户名
     expect(find.text('现金'), findsOneWidget);
 
     // 2) 打开账户弹层，改选「招行」
-    await tester.ensureVisible(find.text('现金'));
     await tester.tap(find.text('现金'));
     await tester.pumpAndSettle();
     expect(find.text('选择账户'), findsOneWidget);
@@ -82,18 +71,15 @@ void main() {
 
     // 3) 金额 88.88
     for (final String label in <String>['8', '8', '.', '8', '8']) {
-      await tester.tap(_key(label));
-      await tester.pump();
+      await tapRecordKey(tester, label);
     }
 
-    // 4) 分类：餐饮
-    await tester.ensureVisible(find.text('请选择分类'));
-    await tester.tap(find.text('请选择分类'));
-    await tester.pumpAndSettle();
+    // 4) 分类：餐饮（F7.24：内嵌宫格）
     await pickCategory(tester, '餐饮');
 
-    // 5) 保存（F7.9：底部吸底按钮，全页唯一入口）
-    await _tapSave(tester);
+    // 5) 保存（F7.24：键盘上的「保存」是页内唯一入口）
+    await tester.tap(find.widgetWithText(ToonPress, '保存'));
+    await tester.pumpAndSettle();
 
     // 6) 库里那笔的账户必须是「招行」（写库是真实异步 → 轮询到出现为止）
     final DateTime now = DateTime.now();
@@ -121,12 +107,8 @@ void main() {
     await tester.pumpAndSettle();
 
     for (final String label in <String>['1', '2']) {
-      await tester.tap(_key(label));
-      await tester.pump();
+      await tapRecordKey(tester, label);
     }
-    await tester.ensureVisible(find.text('请选择分类'));
-    await tester.tap(find.text('请选择分类'));
-    await tester.pumpAndSettle();
     await pickCategory(tester, '餐饮');
 
     await _tapSave(tester);

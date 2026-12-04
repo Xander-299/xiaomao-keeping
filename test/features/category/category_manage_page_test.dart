@@ -176,10 +176,9 @@ void main() {
     await tester.tap(find.text('记一笔'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('请选择分类'));
     await tester.pumpAndSettle();
 
-    // 只列支出、且不含归档分类
+    // 只列支出、且不含归档分类（F7.24：分类直接内嵌在宫格里）
     expect(find.text('已停用'), findsNothing);
     expect(find.text('工资'), findsNothing);
 
@@ -187,6 +186,10 @@ void main() {
     await tester.tap(find.text('餐饮').last);
     await tester.pumpAndSettle();
     expect(find.text('餐饮（不细分）'), findsOneWidget);
+
+    // 二级列表可滚动（弹层最高 70% 屏高），先把「早餐」滚进来
+    await tester.ensureVisible(find.text('早餐'));
+    await tester.pumpAndSettle();
     expect(find.text('早餐'), findsOneWidget);
 
     await tester.tap(find.text('早餐'));

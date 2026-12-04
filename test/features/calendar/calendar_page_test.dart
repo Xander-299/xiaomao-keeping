@@ -4,7 +4,6 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yanxin/core/theme/toon.dart';
 import 'package:yanxin/data/providers/database.dart';
 import 'package:yanxin/data/repositories/account_repository.dart';
 import 'package:yanxin/data/repositories/book_repository.dart';
@@ -15,6 +14,7 @@ import 'package:yanxin/features/record/presentation/record_page.dart';
 
 import '../../helpers/pick_category.dart';
 import '../../helpers/pump_app.dart';
+import '../../helpers/record_page_ui.dart';
 
 /// 等异步写库 + provider 重建到位。
 Future<void> pumpUntil(WidgetTester tester, Finder finder) async {
@@ -134,9 +134,12 @@ void main() {
     await tester.tap(find.text('记一笔'));
     await tester.pumpAndSettle();
 
+    // F7.24：日期改成一枚 chip（非今天显示 M-dd）
     final DateTime now = DateTime.now();
-    expect(find.text('日期'), findsOneWidget);
-    expect(find.textContaining('${now.year}年${now.month}月$day日'), findsOneWidget);
+    expect(
+      find.text('${now.month}-${day.toString().padLeft(2, '0')}'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('点 header 年月 → 月份选择子页；点缩略图某天 → 回到日历并切月选日', (
@@ -222,20 +225,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 日期字段展示目标日期
-    expect(find.text('日期'), findsOneWidget);
-    expect(find.textContaining('2026年3月7日'), findsOneWidget);
+    // F7.24：日期改成 chip（非今天显示 M-dd）
+    expect(find.text('3-07'), findsOneWidget);
 
-    // 录金额 5.00 + 选分类 + 保存
-    await tester.tap(find.text('5'));
-    await tester.pump();
-    await tester.tap(find.text('请选择分类'));
-    await tester.pumpAndSettle();
+    // 录金额 5.00 + 选分类 + 保存（保存是键盘上的键）
+    await tapRecordKey(tester, '5');
     await pickCategory(tester, cat.name);
-    // F7.6 起主按钮是 ToonButton（胶囊），不再是 FilledButton；
-    // F7.9 起吸底常驻（不在 Scrollable 内）→ 不能再 ensureVisible
-    await tester.tap(find.widgetWithText(ToonButton, '记一笔'));
-    await tester.pumpAndSettle();
+    await tapRecordSave(tester);
 
     final rows = await TransactionRepository(db).listByMonth(book.id, 2026, 3);
     expect(rows, hasLength(1));
@@ -265,10 +261,12 @@ void main() {
     await tester.longPress(find.text('$day'));
     await tester.pumpAndSettle();
 
-    // 直接落在记一笔页，日期 = 长按那天（毫秒口径，与空态「记一笔」按钮一致）
-    expect(find.text('日期'), findsOneWidget);
+    // 直接落在记一笔页，日期 = 长按那天（F7.24：chip 显示 M-dd）
     final DateTime now = DateTime.now();
-    expect(find.textContaining('${now.year}年${now.month}月$day日'), findsOneWidget);
+    expect(
+      find.text('${now.month}-${day.toString().padLeft(2, '0')}'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('月历左右滑动：能回看历史月，但翻不到未来月（R2）', (
