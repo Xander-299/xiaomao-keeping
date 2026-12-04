@@ -1,6 +1,7 @@
 /// 记一笔页内嵌的分类宫格（F7.24）。
 ///
-/// - 每页 10 个（2 行 × 5 列），横滑翻页，下方圆点；窄屏改 4 列；
+/// - 行数按**可用高度**算（2~4 行 × 5 列，每页 10~20 个），横滑翻页，下方圆点；
+///   竖屏高屏（411×914）落 3 行 = 每页 15 个，矮屏落 2 行 = 每页 10 个；窄屏改 4 列；
 /// - 点**有子分类**的一级 → 底部弹二级（第一项「父分类（不细分）」）；
 /// - 点**无子分类**的一级 → 直接选中；
 /// - 顺序按 `sortOrder`，只列同方向、未归档的分类。
@@ -37,61 +38,11 @@ class CategoryGrid extends StatefulWidget {
 }
 
 class _CategoryGridState extends State<CategoryGrid> {
-  final PageController _pages = PageController();
-  int _page = 0;
-
-  @override
-  void dispose() {
-    _pages.dispose();
-    super.dispose();
-  }
-
-  List<Category> get _roots {
-    final List<Category> list = widget.categories
-        .where((Category c) =>
-            c.kind == widget.kind && c.isArchived == 0 && c.parentId == null)
-        .toList()
-      ..sort((Category a, Category b) => a.sortOrder.compareTo(b.sortOrder));
-    return list;
-  }
-
-  /// 当前选中的分类（可能是一级，也可能是二级）。
-  Category? get _selected {
-    for (final Category c in widget.categories) {
-      if (c.id == widget.selectedId) return c;
-    }
-    return null;
-  }
-
-  List<Category> _childrenOf(String id) => widget.categories
-      .where((Category c) => c.parentId == id && c.isArchived == 0)
-      .toList()
-    ..sort((Category a, Category b) => a.sortOrder.compareTo(b.sortOrder));
-
-  Future<void> _tap(Category root) async {
-    final List<Category> children = _childrenOf(root.id);
-    if (children.isEmpty) {
-      widget.onSelected(root);
-      return;
-    }
-    final Category? picked = await showModalBottomSheet<Category>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: context.toon.paper,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(Tok.rXl)),
-      ),
-      builder: (BuildContext ctx) => _ChildrenSheet(
-        parent: root,
-        children: children,
-      ),
-    );
-    if (picked != null) widget.onSelected(picked);
-  }
+  /// 一行的固定高度（图标 52 + 文案 + 上下留白）。
+  static const double _kCellHeight = 80;
 
   @override
   Widget build(BuildContext context) {
-    final ToonPalette p = context.toon;
     final List<Category> roots = _roots;
     if (roots.isEmpty) {
       return SizedBox(
@@ -108,81 +59,103 @@ class _CategoryGridState extends State<CategoryGrid> {
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints c) {
+        // 父级给了确定高度就撑满；没给就按 2 行兜底。
+        final bool bounded = c.maxHeight.isFinite;
+        final double height = bounded ? c.maxHeight : _kCellHeight * 2;
         final int columns = c.maxWidth < 340 ? 4 : 5;
-        final int perPage = columns * 2;
-        final int pageCount = (roots.length + perPage - 1) ~/ perPage;
-        return Column(
-          children: <Widget>[
-            SizedBox(
-              height: 190,
-              child: PageView.builder(
-                controller: _pages,
-                itemCount: pageCount,
-                onPageChanged: (int i) => setState(() => _page = i),
-                itemBuilder: (BuildContext ctx, int page) {
-                  final int start = page * perPage;
-                  final List<Category> slice =
-                      roots.skip(start).take(perPage).toList();
-                  // 选了二级分类时，把它的名字显示在父级格子上（否则用户看不到选中了什么）
-                  final Category? selected = _selected;
-                  final String? selectedChildOfParent = selected?.parentId;
-                  final List<Widget> cells = <Widget>[
-                    for (final Category cat in slice)
-                      _Cell(
-                        category: cat,
-                        label: selectedChildOfParent == cat.id
-                            ? selected!.name
-                            : cat.name,
-                        selected: cat.id == widget.selectedId ||
-                            selectedChildOfParent == cat.id,
-                        hasChildren: _childrenOf(cat.id).isNotEmpty,
-                        onTap: () => _tap(cat),
-                      ),
-                  ];
-                  // 最后一页不足一页时补空位，避免格子在左侧挤成一堆
-                  while (cells.length < perPage) {
-                    cells.add(const SizedBox.shrink());
-                  }
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: Column(
-                      children: <Widget>[
-                        for (int r = 0; r < 2; r++)
-                          Row(
-                            children: <Widget>[
-                              for (int col = 0; col < columns; col++)
-                                Expanded(
-                                  child: cells[r * columns + col],
-                                ),
-                            ],
+        final List<List<Category>> rows = <List<Category>>[
+          for (int i = 0; i < roots.length; i += columns)
+            roots.sublist(i, (i + columns).clamp(0, roots.length)),
+        ];
+        // 选了二级分类时，把它的名字显示在父级格子上（否则用户看不到选中了什么）
+        final Category? selected = _selected;
+        final String? selectedChildOfParent = selected?.parentId;
+
+        // 宫格 = 一个**滚动面板**：格子尺寸恒定（行高 80），顶部对齐；
+        // 横向手势留给外层「支出 / 收入」翻页，竖向不够就滚，分类再多也装得下。
+        final Widget content = SingleChildScrollView(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.start,
+            children: <Widget>[
+              for (final List<Category> row in rows)
+                SizedBox(
+                  height: _kCellHeight,
+                  child: Row(
+                    children: <Widget>[
+                      for (final Category cat in row)
+                        Expanded(
+                          child: _Cell(
+                            category: cat,
+                            label: selectedChildOfParent == cat.id
+                                ? selected!.name
+                                : cat.name,
+                            selected:
+                                cat.id == widget.selectedId ||
+                                selectedChildOfParent == cat.id,
+                            hasChildren: _childrenOf(cat.id).isNotEmpty,
+                            onTap: () => _tap(cat),
                           ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-            if (pageCount > 1)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  for (int i = 0; i < pageCount; i++)
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 140),
-                      margin: const EdgeInsets.symmetric(horizontal: 3),
-                      width: i == _page ? 14 : 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: i == _page ? p.brandDeep : p.track,
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                ],
-              ),
-          ],
+                        ),
+                      for (int i = row.length; i < columns; i++)
+                        const Expanded(child: SizedBox.shrink()),
+                    ],
+                  ),
+                ),
+            ],
+          ),
         );
+        return bounded ? content : SizedBox(height: height, child: content);
       },
     );
+  }
+
+  /// 当前选中的分类（可能是一级，也可能是二级）。
+  Category? get _selected {
+    for (final Category c in widget.categories) {
+      if (c.id == widget.selectedId) return c;
+    }
+    return null;
+  }
+
+  List<Category> _childrenOf(String id) =>
+      widget.categories
+          .where((Category c) => c.parentId == id && c.isArchived == 0)
+          .toList()
+        ..sort((Category a, Category b) => a.sortOrder.compareTo(b.sortOrder));
+
+  Future<void> _tap(Category root) async {
+    final List<Category> children = _childrenOf(root.id);
+    if (children.isEmpty) {
+      widget.onSelected(root);
+      return;
+    }
+    final Category? picked = await showModalBottomSheet<Category>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.toon.paper,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(Tok.rXl)),
+      ),
+      builder: (BuildContext ctx) =>
+          _ChildrenSheet(parent: root, children: children),
+    );
+    if (picked != null) widget.onSelected(picked);
+  }
+
+  List<Category> get _roots {
+    final List<Category> list =
+        widget.categories
+            .where(
+              (Category c) =>
+                  c.kind == widget.kind &&
+                  c.isArchived == 0 &&
+                  c.parentId == null,
+            )
+            .toList()
+          ..sort(
+            (Category a, Category b) => a.sortOrder.compareTo(b.sortOrder),
+          );
+    return list;
   }
 }
 
@@ -212,7 +185,7 @@ class _Cell extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(Tok.rMd),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(vertical: 3),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
@@ -257,8 +230,11 @@ class _Cell extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
+              // 显式行高：中文字体的默认行高会把格子撑到 83dp，撞破 80dp 的行高
+              // （450×800 的模拟器上 3 行正好贴着可用高度，溢出 3px 就露红线）。
               style: TextStyle(
                 fontSize: 11.5,
+                height: 1.15,
                 fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
                 color: selected ? p.brandInk : p.ink2,
               ),

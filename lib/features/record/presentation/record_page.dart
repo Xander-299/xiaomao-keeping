@@ -3,6 +3,10 @@
 /// 自上而下：支出/收入 → 分类宫格 → 备注 → chip 行（今天 / 账户 / 每月重复）+ 金额
 /// → 表达式键盘（含「保存」「再记」）。
 ///
+/// 竖屏高屏（如 411×914 dp）用**撑满**布局：分类宫格吃掉剩余高度（按高度 2~4 行），
+/// 备注直接压到 chip 行上方 16dp，页面中段不留死白；
+/// 矮屏（横屏、≤ 660dp 的窗口）退回**滚动**布局，宫格固定 2 行，见 [_kFillMinHeight]。
+///
 /// 与旧版的差别（见 `docs/spec/SPEC-F7.24-record-page-v2.md`）：
 /// - 金额是**表达式**（`12+3×2`），实时预览结果，保存时求值；
 /// - 分类改为内嵌宫格（横滑翻页）；
@@ -38,6 +42,15 @@ import 'widgets/category_grid.dart';
 import 'widgets/date_picker_sheet.dart';
 import 'widgets/expr_keypad.dart';
 
+/// 宫格「吃掉剩余高度」的最小窗口高度（AppBar 之外）。
+///
+/// 低于它就说明一屏放不下「宫格 2 行 + 备注 + chip + 金额 + 键盘」，
+/// 退回滚动布局（横屏手机、小屏机、800×600 的 widget 测试视口）。
+const double _kFillMinHeight = 660;
+
+/// 滚动布局里宫格的固定高度（2 行 + 圆点），与 F7.24 原型同口径。
+const double _kCompactGridHeight = 190;
+
 /// 记一笔页。[txId] 非空时为编辑模式。
 class RecordPage extends ConsumerStatefulWidget {
   const RecordPage({super.key, this.txId, this.occurredAtMs});
@@ -53,8 +66,9 @@ class RecordPage extends ConsumerStatefulWidget {
 
 class _RecordPageState extends ConsumerState<RecordPage> {
   final TextEditingController _noteController = TextEditingController();
-  final TextEditingController _everyNController =
-      TextEditingController(text: '14');
+  final TextEditingController _everyNController = TextEditingController(
+    text: '14',
+  );
 
   String _type = 'expense';
 
@@ -66,8 +80,12 @@ class _RecordPageState extends ConsumerState<RecordPage> {
 
   /// 「每月重复」：关闭 = null；开启 = 周期方式。
   String? _repeatCadence;
+
   /// 本页已经为「再记」建过规则 —— 同一次进页面只建一条，避免连点再记刷出多条规则。
   bool _repeatRuleCreated = false;
+
+  /// 支出 / 收入 的横向翻页（第 0 页支出、第 1 页收入）。
+  final PageController _typePages = PageController();
 
   /// 「已记 ¥X」的页内提示（不用 SnackBar：它会盖住键盘底排，正好挡住再记键）。
   String? _lastSaved;
@@ -87,6 +105,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   @override
   void dispose() {
     _lastSavedTimer?.cancel();
+    _typePages.dispose();
     _noteController.dispose();
     _everyNController.dispose();
     super.dispose();
@@ -118,10 +137,11 @@ class _RecordPageState extends ConsumerState<RecordPage> {
 
   Future<void> _pickDate() async {
     FocusScope.of(context).unfocus();
-    final DateTime initial =
-        DateTime.fromMillisecondsSinceEpoch(_occurredAtMs);
-    final DateTime? picked =
-        await showDatePickerSheet(context, initial: initial);
+    final DateTime initial = DateTime.fromMillisecondsSinceEpoch(_occurredAtMs);
+    final DateTime? picked = await showDatePickerSheet(
+      context,
+      initial: initial,
+    );
     if (picked == null || !mounted) return;
     setState(() {
       _occurredAtMs = DateTime(
@@ -158,8 +178,6 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     }
     return accounts.isEmpty ? null : accounts.first;
   }
-
-
 
   // ── 每月重复 ──────────────────────────────────────────────
 
@@ -359,7 +377,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
         firstDue = nextMonthSameDay(dateKey(txDate));
     }
     try {
-      await ref.read(recurringRepositoryProvider).createRule(
+      await ref
+          .read(recurringRepositoryProvider)
+          .createRule(
             bookId: bookId,
             type: _type,
             amountCents: amountCents,
@@ -413,142 +433,199 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       body: SafeArea(
         child: Container(
           color: p.paper,
-          child: Column(
-            children: <Widget>[
-              Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                  child: Column(
-                    children: <Widget>[
-                      ToonSeg(
-                        labels: const <String>['支出', '收入'],
-                        index: _type == 'income' ? 1 : 0,
-                        onChanged: (int i) {
-                          setState(() {
-                            _type = i == 1 ? 'income' : 'expense';
-                            final bool stillValid = categories.any(
-                              (Category c) =>
-                                  c.id == _categoryId && c.kind == _type,
-                            );
-                            if (!stillValid) _categoryId = null;
-                          });
-                        },
-                      ),
-                      const SizedBox(height: 10),
-                      CategoryGrid(
-                        categories: categories,
-                        kind: _type,
-                        selectedId: _categoryId,
-                        onSelected: (Category c) {
-                          FocusScope.of(context).unfocus();
-                          setState(() {
-                            _categoryId = c.id;
-                            _type = c.kind;
-                          });
-                        },
-                        onCreateCategory: () => context.push('/categories'),
-                      ),
-                      const SizedBox(height: 8),
-                      _NoteField(controller: _noteController),
-                      const SizedBox(height: 10),
-                    ],
-                  ),
-                ),
-              ),
-              // 底部簇：chip 行 + 金额 + 键盘（贴着键盘，像计算器的输入区）
-              if (!keyboardUp)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: <Widget>[
-                        _Chip(
-                          label: _dateChipLabel(),
-                          onTap: _pickDate,
-                        ),
-                        _Chip(
-                          label: account?.name ?? '请选择账户',
-                          onTap: () => _pickAccount(accounts),
-                        ),
-                        if (!_isEdit)
-                          _Chip(
-                            label: _repeatLabel(),
-                            active: _repeatCadence != null,
-                            onTap: _toggleRepeat,
-                          ),
-                      ],
+          child: LayoutBuilder(
+            builder: (BuildContext ctx, BoxConstraints c) {
+              // 高屏：宫格吃掉剩余高度（按高度 2~4 行），备注直接贴 chip 行上方 16dp；
+              // 矮屏：退回「顶部可滚 + 底部常驻」，宫格固定 2 行。
+              final bool fill = c.maxHeight >= _kFillMinHeight;
+
+              // 支出 / 收入 切换：按钮 + 横向滑动（宫格那一页本身就是 PageView 的一页）
+              void applyType(String type, {bool animate = false}) {
+                final int page = type == 'income' ? 1 : 0;
+                if (animate) {
+                  unawaited(
+                    _typePages.animateToPage(
+                      page,
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOut,
                     ),
-                  ),
-                ),
-              // 金额贴着键盘（原型里它就在键盘上方，像计算器的显示行）
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-                child: _AmountDisplay(
-                  expr: _expr,
-                  result: result,
-                  savedHint: _lastSaved,
-                ),
-              ),
-              // 键盘吸底（原型里它就在屏幕下方）；系统输入法弹起时隐藏，改由细条兜底
-              if (!keyboardUp)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-                  child: ExprKeypad(
-                    onKey: _onKey,
-                    onClear: () => setState(() => _expr = ''),
-                    onSave: _save,
-                    onAgain: _isEdit ? null : () => _save(again: true),
-                    saveEnabled: _canSave,
-                  ),
-                ),
-              // 系统输入法（备注）弹起时键盘被顶掉，用细条兜底
-              if (keyboardUp)
-                Container(
-                  decoration: BoxDecoration(
-                    color: p.paper,
-                    border: Border(
-                      top: BorderSide(color: p.ink, width: Tok.bw),
-                    ),
-                  ),
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                  child: Row(
-                    children: <Widget>[
-                      if (!_isEdit) ...<Widget>[
-                        Expanded(
-                          child: ToonButton(
-                            label: '再记',
-                            kind: ToonButtonKind.tonal,
-                            onPressed:
-                                _canSave ? () => _save(again: true) : null,
+                  );
+                }
+                if (_type == type) return;
+                setState(() {
+                  _type = type;
+                  final bool stillValid = categories.any(
+                    (Category c) => c.id == _categoryId && c.kind == type,
+                  );
+                  if (!stillValid) _categoryId = null;
+                });
+              }
+
+              final Widget seg = ToonSeg(
+                labels: const <String>['支出', '收入'],
+                index: _type == 'income' ? 1 : 0,
+                onChanged: (int i) {
+                  applyType(i == 1 ? 'income' : 'expense', animate: true);
+                },
+              );
+
+              Widget gridFor(String kind) {
+                final Widget grid = CategoryGrid(
+                  categories: categories,
+                  kind: kind,
+                  selectedId: _type == kind ? _categoryId : null,
+                  onSelected: (Category c) {
+                    FocusScope.of(context).unfocus();
+                    setState(() {
+                      _categoryId = c.id;
+                      _type = c.kind;
+                    });
+                  },
+                  onCreateCategory: () => context.push('/categories'),
+                );
+                return fill
+                    ? grid
+                    : SizedBox(height: _kCompactGridHeight, child: grid);
+              }
+
+              // 宫格区是一张「支出 / 收入」两页的横向翻页：滑一下即切类型。
+              // 分类多于每页容量时，宫格自己那片 PageView 会先吃掉横滑（翻分类页），
+              // 这是有意的 —— 分类多的时候别误切类型。
+              final Widget typePages = PageView(
+                controller: _typePages,
+                onPageChanged: (int i) =>
+                    applyType(i == 0 ? 'expense' : 'income'),
+                children: <Widget>[gridFor('expense'), gridFor('income')],
+              );
+
+              final Widget note = _NoteField(controller: _noteController);
+
+              final Widget top = fill
+                  ? Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: Column(
+                        children: <Widget>[
+                          seg,
+                          const SizedBox(height: 10),
+                          Expanded(child: typePages),
+                          const SizedBox(height: 8),
+                          note,
+                        ],
+                      ),
+                    )
+                  : SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                      child: Column(
+                        children: <Widget>[
+                          seg,
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            height: _kCompactGridHeight,
+                            child: typePages,
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                      Expanded(
-                        child: ToonButton(
-                          label: _isEdit ? '保存修改' : '保存',
-                          onPressed: _canSave ? _save : null,
+                          const SizedBox(height: 8),
+                          note,
+                          const SizedBox(height: 10),
+                        ],
+                      ),
+                    );
+
+              final List<Widget> chips = <Widget>[
+                _Chip(label: _dateChipLabel(), onTap: _pickDate),
+                _Chip(
+                  label: account?.name ?? '请选择账户',
+                  onTap: () => _pickAccount(accounts),
+                ),
+                if (!_isEdit)
+                  _Chip(
+                    label: _repeatLabel(),
+                    active: _repeatCadence != null,
+                    onTap: _toggleRepeat,
+                  ),
+              ];
+
+              return Column(
+                children: <Widget>[
+                  Expanded(child: top),
+                  // chip 行：三枚等宽均分（原型 3×72dp），右侧跟金额框 143×56 并排
+                  if (!keyboardUp)
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(16, fill ? 7 : 8, 16, 0),
+                      child: Row(
+                        children: <Widget>[
+                          for (int i = 0; i < chips.length; i++) ...<Widget>[
+                            if (i > 0) const SizedBox(width: 6),
+                            Expanded(child: chips[i]),
+                          ],
+                          const SizedBox(width: 8),
+                          SizedBox(
+                            width: _AmountBox.width,
+                            child: _AmountBox(
+                              expr: _expr,
+                              result: result,
+                              savedHint: _lastSaved,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  // 键盘吸底（原型里它就在屏幕下方）；系统输入法弹起时隐藏，改由细条兜底
+                  if (!keyboardUp)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 7, 16, 10),
+                      child: ExprKeypad(
+                        onKey: _onKey,
+                        onClear: () => setState(() => _expr = ''),
+                        onSave: _save,
+                        onAgain: _isEdit ? null : () => _save(again: true),
+                        saveEnabled: _canSave,
+                      ),
+                    ),
+                  // 系统输入法（备注）弹起时键盘被顶掉，用细条兜底
+                  if (keyboardUp)
+                    Container(
+                      decoration: BoxDecoration(
+                        color: p.paper,
+                        border: Border(
+                          top: BorderSide(color: p.ink, width: Tok.bw),
                         ),
                       ),
-                    ],
-                  ),
-                ),
-            ],
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                      child: Row(
+                        children: <Widget>[
+                          if (!_isEdit) ...<Widget>[
+                            Expanded(
+                              child: ToonButton(
+                                label: '再记',
+                                kind: ToonButtonKind.tonal,
+                                onPressed: _canSave
+                                    ? () => _save(again: true)
+                                    : null,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          Expanded(
+                            child: ToonButton(
+                              label: _isEdit ? '保存修改' : '保存',
+                              onPressed: _canSave ? _save : null,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
         ),
       ),
     );
   }
 
+  /// 日期 chip 一律「月-日」（原型口径，不写「今天」）。
   String _dateChipLabel() {
     final DateTime d = DateTime.fromMillisecondsSinceEpoch(_occurredAtMs);
-    final DateTime now = DateTime.now();
-    final bool sameDay =
-        d.year == now.year && d.month == now.month && d.day == now.day;
-    if (sameDay) return '今天';
     return '${d.month}-${d.day.toString().padLeft(2, '0')}';
   }
 }
@@ -556,11 +633,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
 // ── 小部件 ──────────────────────────────────────────────────
 
 class _Chip extends StatelessWidget {
-  const _Chip({
-    required this.label,
-    required this.onTap,
-    this.active = false,
-  });
+  const _Chip({required this.label, required this.onTap, this.active = false});
 
   final String label;
   final VoidCallback onTap;
@@ -573,19 +646,19 @@ class _Chip extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(999),
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 120),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        // 原型 chip 高 40（我先前是 32，和 56 高的金额框并排时上下空太多）
+        constraints: const BoxConstraints(minHeight: 40),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         decoration: BoxDecoration(
           color: active ? p.brandTint : p.paper,
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: active ? p.brandDeep : p.ink,
-            width: 1.5,
-          ),
+          border: Border.all(color: active ? p.brandDeep : p.ink, width: 1.5),
         ),
         child: Text(
           label,
           maxLines: 1,
+          textAlign: TextAlign.center,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 12,
@@ -598,18 +671,18 @@ class _Chip extends StatelessWidget {
   }
 }
 
-class _AmountDisplay extends StatelessWidget {
-  const _AmountDisplay({
-    required this.expr,
-    required this.result,
-    this.savedHint,
-  });
+class _AmountBox extends StatelessWidget {
+  const _AmountBox({required this.expr, required this.result, this.savedHint});
 
   final String expr;
   final ExprResult result;
 
   /// 再记成功后的「已记 ¥X」；只在金额为空时显示。
   final String? savedHint;
+
+  /// 原型口径：143×56，放在 chip 行右侧、键盘正上方。
+  static const double width = 143;
+  static const double height = 56;
 
   @override
   Widget build(BuildContext context) {
@@ -620,47 +693,48 @@ class _AmountDisplay extends StatelessWidget {
       ExprEmpty() => expr.isEmpty ? savedHint : null,
     };
     final bool error = result is ExprError;
-    return SizedBox(
-      width: double.infinity,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: <Widget>[
-          Container(
-            width: double.infinity,
-            height: 44,
-            alignment: Alignment.centerRight,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              color: p.paper,
-              borderRadius: BorderRadius.circular(Tok.rMd),
-              border: Border.all(color: p.ink, width: Tok.bw),
-            ),
-            child: Text(
+    return Container(
+      constraints: const BoxConstraints(minHeight: height),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      alignment: Alignment.centerRight,
+      decoration: BoxDecoration(
+        color: p.paper,
+        borderRadius: BorderRadius.circular(Tok.rMd),
+        border: Border.all(color: p.ink, width: Tok.bw),
+      ),
+      // 框高 56 是原型口径；字号放大 / 长错误时整体等比缩小，绝不溢出。
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerRight,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: <Widget>[
+            Text(
               expr.isEmpty ? '0.00' : '¥$expr',
               maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 22,
+                height: 1.15,
                 fontWeight: FontWeight.w900,
                 letterSpacing: -0.5,
                 color: expr.isEmpty ? p.ink3 : p.ink,
               ),
             ),
-          ),
-          if (hint != null) ...<Widget>[
-            const SizedBox(height: 3),
-            Text(
-              hint,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                color: error ? p.red : p.ink2,
+            // 预览行缩进框内（原型没有独立一行；错误文案也在框内，超长等比缩小）
+            if (hint != null)
+              Text(
+                hint,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  height: 1.2,
+                  fontWeight: FontWeight.w700,
+                  color: error ? p.red : p.ink2,
+                ),
               ),
-            ),
           ],
-        ],
+        ),
       ),
     );
   }
@@ -753,38 +827,38 @@ class _RepeatSheetState extends State<_RepeatSheet> {
                 ),
               ),
               const SizedBox(height: 4),
-            for (final MapEntry<String, String> e in options.entries)
-              RadioListTile<String>(
-                value: e.key,
-                // ignore: deprecated_member_use
-                groupValue: _value,
-                contentPadding: EdgeInsets.zero,
-                title: Text(e.value),
-                // ignore: deprecated_member_use
-                onChanged: (String? v) => setState(() => _value = v),
-              ),
-            if (_value == 'every_n')
-              Row(
-                children: <Widget>[
-                  const Text('每隔'),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    width: 70,
-                    child: TextField(
-                      controller: widget.everyNController,
-                      keyboardType: TextInputType.number,
-                      textAlign: TextAlign.center,
-                      decoration: const InputDecoration(
-                        isDense: true,
-                        border: OutlineInputBorder(),
+              for (final MapEntry<String, String> e in options.entries)
+                RadioListTile<String>(
+                  value: e.key,
+                  // ignore: deprecated_member_use
+                  groupValue: _value,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(e.value),
+                  // ignore: deprecated_member_use
+                  onChanged: (String? v) => setState(() => _value = v),
+                ),
+              if (_value == 'every_n')
+                Row(
+                  children: <Widget>[
+                    const Text('每隔'),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 70,
+                      child: TextField(
+                        controller: widget.everyNController,
+                        keyboardType: TextInputType.number,
+                        textAlign: TextAlign.center,
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Text('天'),
-                ],
-              ),
-            const SizedBox(height: 12),
+                    const SizedBox(width: 8),
+                    const Text('天'),
+                  ],
+                ),
+              const SizedBox(height: 12),
               ToonButton(
                 label: '确定',
                 block: true,
