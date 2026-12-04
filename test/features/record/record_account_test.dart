@@ -61,7 +61,7 @@ void main() {
     expect(find.text('现金'), findsOneWidget);
 
     // 2) 打开账户弹层，改选「招行」
-    await tester.tap(find.text('现金'));
+    await tapChip(tester, '现金');
     await tester.pumpAndSettle();
     expect(find.text('选择账户'), findsOneWidget);
 

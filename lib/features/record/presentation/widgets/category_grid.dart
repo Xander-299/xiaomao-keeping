@@ -114,7 +114,7 @@ class _CategoryGridState extends State<CategoryGrid> {
         return Column(
           children: <Widget>[
             SizedBox(
-              height: 156,
+              height: 190,
               child: PageView.builder(
                 controller: _pages,
                 itemCount: pageCount,
@@ -220,8 +220,8 @@ class _Cell extends StatelessWidget {
               clipBehavior: Clip.none,
               children: <Widget>[
                 Container(
-                  width: 48,
-                  height: 48,
+                  width: 52,
+                  height: 52,
                   decoration: BoxDecoration(
                     color: selected ? p.brandTint : bg,
                     borderRadius: BorderRadius.circular(Tok.rMd),
@@ -231,7 +231,7 @@ class _Cell extends StatelessWidget {
                   ),
                   child: Icon(
                     categoryIconData(category.icon, kind: category.kind),
-                    size: 22,
+                    size: 24,
                     color: selected ? p.brandInk : fg,
                   ),
                 ),

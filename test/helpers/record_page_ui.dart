@@ -30,6 +30,20 @@ Future<void> tapRecordKey(WidgetTester tester, String label) async {
   await tester.pump();
 }
 
+/// 点 chip 行里的某一枚（日期 / 账户 / 重复）：先滚进视口再点。
+Future<void> tapChip(WidgetTester tester, String label) async {
+  final Finder chip = find.text(label);
+  // chip 现在在滚动区外（底部簇）——没有 Scrollable 时 ensureVisible 会抛错
+  try {
+    await tester.ensureVisible(chip);
+    await tester.pumpAndSettle();
+  } catch (_) {
+    // 不在可滚动容器里：直接点
+  }
+  await tester.tap(chip);
+  await tester.pumpAndSettle();
+}
+
 /// 点键盘上的「保存」并等页面处理完。
 Future<void> tapRecordSave(WidgetTester tester) async {
   await revealKeypad(tester);

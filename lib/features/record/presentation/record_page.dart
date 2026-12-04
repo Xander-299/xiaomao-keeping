@@ -117,6 +117,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   // ── 选择器 ────────────────────────────────────────────────
 
   Future<void> _pickDate() async {
+    FocusScope.of(context).unfocus();
     final DateTime initial =
         DateTime.fromMillisecondsSinceEpoch(_occurredAtMs);
     final DateTime? picked =
@@ -135,6 +136,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   }
 
   Future<void> _pickAccount(List<Account> accounts) async {
+    FocusScope.of(context).unfocus();
     if (accounts.isEmpty) {
       showToonError(context, '账本无账户');
       return;
@@ -171,6 +173,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   }
 
   Future<void> _pickRepeat() async {
+    FocusScope.of(context).unfocus();
     final DateTime d = DateTime.fromMillisecondsSinceEpoch(_occurredAtMs);
     final String? picked = await showModalBottomSheet<String>(
       context: context,
@@ -386,6 +389,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   }
 
   void _onKey(String key) {
+    if (MediaQuery.of(context).viewInsets.bottom > 0) {
+      FocusScope.of(context).unfocus();
+    }
     setState(() => _expr = applyExprKey(_expr, key));
   }
 
@@ -433,60 +439,71 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                         categories: categories,
                         kind: _type,
                         selectedId: _categoryId,
-                        onSelected: (Category c) => setState(() {
-                          _categoryId = c.id;
-                          _type = c.kind;
-                        }),
+                        onSelected: (Category c) {
+                          FocusScope.of(context).unfocus();
+                          setState(() {
+                            _categoryId = c.id;
+                            _type = c.kind;
+                          });
+                        },
                         onCreateCategory: () => context.push('/categories'),
                       ),
                       const SizedBox(height: 8),
                       _NoteField(controller: _noteController),
                       const SizedBox(height: 10),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: <Widget>[
-                          Expanded(
-                            child: Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: <Widget>[
-                                _Chip(
-                                  label: _dateChipLabel(),
-                                  onTap: _pickDate,
-                                ),
-                                _Chip(
-                                  label: account?.name ?? '请选择账户',
-                                  onTap: () => _pickAccount(accounts),
-                                ),
-                                if (!_isEdit)
-                                  _Chip(
-                                    label: _repeatLabel(),
-                                    active: _repeatCadence != null,
-                                    onTap: _toggleRepeat,
-                                  ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          _AmountDisplay(
-                            expr: _expr,
-                            result: result,
-                            savedHint: _lastSaved,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      ExprKeypad(
-                        onKey: _onKey,
-                        onClear: () => setState(() => _expr = ''),
-                        onSave: _save,
-                        onAgain: _isEdit ? null : () => _save(again: true),
-                        saveEnabled: _canSave,
-                      ),
                     ],
                   ),
                 ),
               ),
+              // 底部簇：chip 行 + 金额 + 键盘（贴着键盘，像计算器的输入区）
+              if (!keyboardUp)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: <Widget>[
+                        _Chip(
+                          label: _dateChipLabel(),
+                          onTap: _pickDate,
+                        ),
+                        _Chip(
+                          label: account?.name ?? '请选择账户',
+                          onTap: () => _pickAccount(accounts),
+                        ),
+                        if (!_isEdit)
+                          _Chip(
+                            label: _repeatLabel(),
+                            active: _repeatCadence != null,
+                            onTap: _toggleRepeat,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              // 金额贴着键盘（原型里它就在键盘上方，像计算器的显示行）
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                child: _AmountDisplay(
+                  expr: _expr,
+                  result: result,
+                  savedHint: _lastSaved,
+                ),
+              ),
+              // 键盘吸底（原型里它就在屏幕下方）；系统输入法弹起时隐藏，改由细条兜底
+              if (!keyboardUp)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                  child: ExprKeypad(
+                    onKey: _onKey,
+                    onClear: () => setState(() => _expr = ''),
+                    onSave: _save,
+                    onAgain: _isEdit ? null : () => _save(again: true),
+                    saveEnabled: _canSave,
+                  ),
+                ),
               // 系统输入法（备注）弹起时键盘被顶掉，用细条兜底
               if (keyboardUp)
                 Container(
@@ -604,7 +621,7 @@ class _AmountDisplay extends StatelessWidget {
     };
     final bool error = result is ExprError;
     return SizedBox(
-      width: 150,
+      width: double.infinity,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: <Widget>[

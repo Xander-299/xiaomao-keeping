@@ -149,7 +149,7 @@ class _KeyShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final ToonPalette p = context.toon;
     return Container(
-      height: 50,
+      height: 56,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: bg,
