@@ -13,6 +13,7 @@ import 'package:yanxin/data/repositories/transaction_repository.dart';
 
 import 'helpers/pick_category.dart';
 import 'helpers/pump_app.dart';
+import 'helpers/record_page_ui.dart';
 
 /// 等 DB 写库 + invalidate 触发的重建到位（写库是真实异步，pumpAndSettle 可能抢先返回）。
 Future<void> pumpUntil(WidgetTester tester, Finder finder) async {
@@ -43,18 +44,12 @@ void main() {
     await tester.tap(find.byTooltip('记一笔'));
     await tester.pumpAndSettle();
 
-    // 输金额 12
-    await tester.tap(find.text('1'));
-    await tester.tap(find.text('2'));
-    // 选分类
-    await tester.tap(find.text('请选择分类'));
-    await tester.pumpAndSettle();
+    // 输金额 12（F7.24 起键盘在页面内，保存也是键盘上的一个键）
+    await tapRecordKey(tester, '1');
+    await tapRecordKey(tester, '2');
+    // 选分类：内嵌宫格，点有子分类的一级会弹二级
     await pickCategory(tester, cat.name);
-    // 保存：F7.6 起主按钮是 ToonButton（胶囊），不再是 FilledButton；
-    // F7.9 起按钮**吸底常驻**、位于 Scrollable 的兄弟节点 →
-    // **不能**再 ensureVisible（`Scrollable.of` 返回 null 会直接报错）。
-    await tester.tap(find.widgetWithText(ToonButton, '记一笔'));
-    await tester.pumpAndSettle();
+    await tapRecordSave(tester);
 
     // 回到首页：hero 结余 -12.00、支出 12.00，列表出现 -12.00
     // （保存后的 refresh 走真实异步读库，用 pumpUntil 等待）
@@ -74,12 +69,9 @@ void main() {
     // 通过 UI 记一笔
     await tester.tap(find.byTooltip('记一笔'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('1'));
-    await tester.tap(find.text('请选择分类'));
-    await tester.pumpAndSettle();
+    await tapRecordKey(tester, '1');
     await pickCategory(tester, cat.name);
-    await tester.tap(find.widgetWithText(ToonButton, '记一笔'));
-    await tester.pumpAndSettle();
+    await tapRecordSave(tester);
     expect(find.text('-1.00'), findsNWidgets(2)); // hero 结余 + 列表金额
 
     // F7.8：删除入口 = **左滑**（长按已移除）。滑列表里的分类名，避开 hero 上的金额。

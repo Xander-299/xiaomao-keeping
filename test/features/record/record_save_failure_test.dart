@@ -15,6 +15,7 @@ import 'package:yanxin/data/repositories/transaction_repository.dart';
 import 'package:yanxin/features/record/presentation/record_page.dart';
 
 import '../../helpers/pick_category.dart';
+import '../../helpers/record_page_ui.dart';
 import '../../helpers/test_database.dart';
 
 class _FailingCreateRepo extends TransactionRepository {
@@ -61,21 +62,17 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('5'));
-    await tester.tap(find.text('请选择分类'));
-    await tester.pumpAndSettle();
+    await tapRecordKey(tester, '5');
     await pickCategory(tester, category.name);
 
-    await tester.tap(find.widgetWithText(ToonButton, '记一笔'));
+    await tapRecordSave(tester);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('保存失败，请稍后重试'), findsOneWidget);
-    // 没有成功 pop：保存按钮还在，且 onPressed 已恢复
-    final ToonButton save = tester.widget<ToonButton>(
-      find.widgetWithText(ToonButton, '记一笔'),
-    );
-    expect(save.onPressed, isNotNull);
+    // 没有成功 pop：保存键还在（页面没退）
+    expect(find.widgetWithText(ToonPress, '保存'), findsOneWidget);
+    expect(find.text('点击输入备注'), findsOneWidget);
 
     // 失败不能写入任何流水
     expect(await TransactionRepository(db).listByBook(book.id), isEmpty);

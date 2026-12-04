@@ -39,9 +39,8 @@ void main() {
     // 改为「AppBar 只有标题」+「吸底按钮在位」。
     expect(find.widgetWithText(AppBar, '记一笔'), findsOneWidget);
     expect(find.widgetWithText(AppBar, '保存'), findsNothing);
-    // 吸底按钮用 ToonButton 定位：首页空态的 cta 是 TextButton.icon、底栏中央是 Tooltip
-    // → 无论下层路由是否还在树上，这个 finder 都只会命中吸底那一处。
-    expect(find.widgetWithText(ToonButton, '记一笔'), findsOneWidget);
-    expect(find.text('请选择分类'), findsOneWidget);
+    // F7.24：保存是键盘上的键（页内唯一入口），分类是内嵌宫格
+    expect(find.widgetWithText(ToonPress, '保存'), findsOneWidget);
+    expect(find.text('点击输入备注'), findsOneWidget);
   });
 }

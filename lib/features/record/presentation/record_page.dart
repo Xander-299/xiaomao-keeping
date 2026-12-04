@@ -1,31 +1,25 @@
-/// 记一笔 / 编辑流水。
+/// 记一笔 / 编辑流水（F7.24 原型重排）。
 ///
-/// 对应旧栈 `pages/record/edit.vue`：支出/收入切换 + 金额键盘 + 分类 + 备注。
-/// 编辑模式由路由 extra 传入流水 id。
+/// 自上而下：支出/收入 → 分类宫格 → 备注 → chip 行（今天 / 账户 / 每月重复）+ 金额
+/// → 表达式键盘（含「保存」「再记」）。
 ///
-/// 性能约定：分类列表 watch 已缓存的 `categoriesProvider`（首页加载时就绪），
-/// push 首帧即渲染完整页面——**不允许**再加 initState 异步门闩（spinner→二次
-/// build 会在转场动画中途换内容，肉眼可见卡顿）；编辑模式的流水详情异步填充。
-///
-/// F7.7 A.0：新增第 4 个字段「账户」（默认仍是账户列表首个，老行为不变）。
-///
-/// F7.9：保存入口**只留底部一处**（原 AppBar 右上角「保存」已移除）—— 底部按钮改为
-/// **吸底常驻**（`Column` + `Expanded` 包滚动区，按钮不随内容滚走），于是「大屏 / 横屏下
-/// 主按钮被折叠到视口外」的兜底理由不再成立，顶部冗余入口即可删掉。
-/// 吸底栏放在 **body 内**而非 `Scaffold.bottomNavigationBar`：后者按 `size.height - h`
-/// 贴屏幕底、**不随键盘上移**（会被键盘盖住）；而 body 会被 `viewInsets.bottom` 压缩，
-/// 吸底栏自然落到键盘上方。细节见 `docs/spec/SPEC-F7.9-record-sticky-save.md`。
+/// 与旧版的差别（见 `docs/spec/SPEC-F7.24-record-page-v2.md`）：
+/// - 金额是**表达式**（`12+3×2`），实时预览结果，保存时求值；
+/// - 分类改为内嵌宫格（横滑翻页）；
+/// - 保存/再记进键盘，撤掉 F7.9 的吸底栏；输入法弹起时用细条兜底。
 library;
 
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
 import 'package:yanxin/core/db/database.dart';
 import 'package:yanxin/core/providers/data_epoch.dart';
 import 'package:yanxin/core/theme/tokens.dart';
 import 'package:yanxin/core/theme/toon.dart';
-import 'package:yanxin/core/utils/date.dart';
 import 'package:yanxin/core/utils/money.dart';
 import 'package:yanxin/data/providers/account_providers.dart';
 import 'package:yanxin/data/providers/book_providers.dart';
@@ -38,23 +32,19 @@ import 'package:yanxin/features/recurring/application/recurring_providers.dart';
 import 'package:yanxin/features/shared/write_failure.dart';
 import 'package:yanxin/features/stats/application/stats_controller.dart';
 
-import '../application/amount_input.dart';
+import '../application/amount_expression.dart';
 import 'widgets/account_picker_sheet.dart';
-import 'widgets/amount_keyboard.dart';
-import 'widgets/category_picker.dart';
+import 'widgets/category_grid.dart';
 import 'widgets/date_picker_sheet.dart';
+import 'widgets/expr_keypad.dart';
 
 /// 记一笔页。[txId] 非空时为编辑模式。
-///
-/// [occurredAtMs] 为新建时的默认发生时间（日历页按选中日期带入）；
-/// 为空取「现在」。
 class RecordPage extends ConsumerStatefulWidget {
   const RecordPage({super.key, this.txId, this.occurredAtMs});
 
-  /// 待编辑的流水 id；为空则新建。
   final String? txId;
 
-  /// 新建时的默认发生时间（毫秒）；为空取当前时间。
+  /// 新建时的默认发生时间（日历页按选中日期带入）；为空取「现在」。
   final int? occurredAtMs;
 
   @override
@@ -63,16 +53,25 @@ class RecordPage extends ConsumerStatefulWidget {
 
 class _RecordPageState extends ConsumerState<RecordPage> {
   final TextEditingController _noteController = TextEditingController();
-  String _type = 'expense';
-  String _amount = '';
-  String? _categoryId;
+  final TextEditingController _everyNController =
+      TextEditingController(text: '14');
 
-  /// 所选账户 id；为空 = 沿用账户列表首个（老行为不变）。
+  String _type = 'expense';
+
+  /// 金额表达式原文（如 `12+3×2`）。
+  String _expr = '';
+  String? _categoryId;
   String? _accountId;
   late int _occurredAtMs;
 
-  /// 「每月重复」（F7.23）：勾上后保存流水的同时建一条月度周期规则。
-  bool _repeatMonthly = false;
+  /// 「每月重复」：关闭 = null；开启 = 周期方式。
+  String? _repeatCadence;
+  /// 本页已经为「再记」建过规则 —— 同一次进页面只建一条，避免连点再记刷出多条规则。
+  bool _repeatRuleCreated = false;
+
+  /// 「已记 ¥X」的页内提示（不用 SnackBar：它会盖住键盘底排，正好挡住再记键）。
+  String? _lastSaved;
+  Timer? _lastSavedTimer;
   bool _saving = false;
 
   bool get _isEdit => widget.txId != null;
@@ -82,10 +81,15 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     super.initState();
     _occurredAtMs =
         widget.occurredAtMs ?? DateTime.now().millisecondsSinceEpoch;
-    // 仅编辑模式需要补流水详情；分类数据走缓存 provider，不挡首帧
-    if (_isEdit) {
-      unawaited(_loadTx());
-    }
+    if (_isEdit) unawaited(_loadTx());
+  }
+
+  @override
+  void dispose() {
+    _lastSavedTimer?.cancel();
+    _noteController.dispose();
+    _everyNController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadTx() async {
@@ -95,7 +99,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     if (!mounted || tx == null) return;
     setState(() {
       _type = tx.type;
-      _amount = centsToYuan(tx.amountCents);
+      _expr = centsToYuan(tx.amountCents);
       _noteController.text = tx.note;
       _categoryId = tx.categoryId;
       _accountId = tx.accountId;
@@ -103,18 +107,22 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     });
   }
 
-  /// 选日期（上限为今天：未来月份首页翻不过去，记未来账会「看不见」）。
-  ///
-  /// F7.6 P3 起走自绘卡通弹层（原型 `ovlDate`），不再是 Material `showDatePicker`。
+  ExprResult get _result => evaluateExpression(_expr);
+
+  bool get _canSave {
+    final ExprResult r = _result;
+    return r is ExprOk && !_saving;
+  }
+
+  // ── 选择器 ────────────────────────────────────────────────
+
   Future<void> _pickDate() async {
-    final DateTime initial = DateTime.fromMillisecondsSinceEpoch(_occurredAtMs);
-    final DateTime? picked = await showDatePickerSheet(
-      context,
-      initial: initial,
-    );
+    final DateTime initial =
+        DateTime.fromMillisecondsSinceEpoch(_occurredAtMs);
+    final DateTime? picked =
+        await showDatePickerSheet(context, initial: initial);
     if (picked == null || !mounted) return;
     setState(() {
-      // 保留原有时分秒，只换年月日
       _occurredAtMs = DateTime(
         picked.year,
         picked.month,
@@ -126,47 +134,6 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     });
   }
 
-  @override
-  void dispose() {
-    _noteController.dispose();
-    super.dispose();
-  }
-
-  Category? _selectedCategory(List<Category> categories) {
-    for (final c in categories) {
-      if (c.id == _categoryId) return c;
-    }
-    return null;
-  }
-
-  /// 当前生效的账户：显式选过就用选的，否则沿用列表首个。
-  ///
-  /// 选过的账户若已不存在（被软删）也退回首个 —— `transactions.account_id`
-  /// 是 NOT NULL，保存时必须给一个**存在**的账户。
-  Account? _effectiveAccount(List<Account> accounts) {
-    if (accounts.isEmpty) return null;
-    for (final Account a in accounts) {
-      if (a.id == _accountId) return a;
-    }
-    return accounts.first;
-  }
-
-  /// 选分类。弹层内部可切支出/收入，故传全量分类，并以选中项的 kind 回写类型。
-  Future<void> _pickCategory(List<Category> all) async {
-    final picked = await showCategoryPicker(
-      context,
-      categories: all,
-      kind: _type,
-      selectedId: _categoryId,
-    );
-    if (picked == null) return;
-    setState(() {
-      _categoryId = picked.id;
-      _type = picked.kind;
-    });
-  }
-
-  /// 选账户（F7.7 A.0）。
   Future<void> _pickAccount(List<Account> accounts) async {
     if (accounts.isEmpty) {
       showToonError(context, '账本无账户');
@@ -181,15 +148,88 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     setState(() => _accountId = picked.id);
   }
 
-  Future<void> _save() async {
-    if (!isParsableAmount(_amount) || yuanToCents(_amount) <= 0) {
+  Account? _effectiveAccount(List<Account> accounts) {
+    if (_accountId != null) {
+      for (final Account a in accounts) {
+        if (a.id == _accountId) return a;
+      }
+    }
+    return accounts.isEmpty ? null : accounts.first;
+  }
+
+
+
+  // ── 每月重复 ──────────────────────────────────────────────
+
+  Future<void> _toggleRepeat() async {
+    if (_repeatCadence != null) {
+      // 已开启：点一下打开方式弹层（长按/再次点击关闭由弹层里的「不重复」承担）
+      await _pickRepeat();
+      return;
+    }
+    setState(() => _repeatCadence = 'monthly');
+  }
+
+  Future<void> _pickRepeat() async {
+    final DateTime d = DateTime.fromMillisecondsSinceEpoch(_occurredAtMs);
+    final String? picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.toon.paper,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(Tok.rXl)),
+      ),
+      builder: (BuildContext ctx) => _RepeatSheet(
+        initial: _repeatCadence,
+        date: d,
+        everyNController: _everyNController,
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _repeatCadence = picked.isEmpty ? null : picked;
+      // 换了重复方式 → 允许再建一条（上一条是别的规则）
+      _repeatRuleCreated = false;
+    });
+  }
+
+  String _repeatLabel() {
+    final DateTime d = DateTime.fromMillisecondsSinceEpoch(_occurredAtMs);
+    switch (_repeatCadence) {
+      case 'monthly':
+        return '每月 ${d.day} 日';
+      case 'weekly':
+        return '每周${weekdayText(d.weekday)}';
+      case 'yearly':
+        return '每年 ${d.month}-${d.day}';
+      case 'every_n':
+        return '每 ${int.tryParse(_everyNController.text) ?? 14} 天';
+      default:
+        return '每月重复';
+    }
+  }
+
+  // ── 保存 ──────────────────────────────────────────────────
+
+  Future<void> _save({bool again = false}) async {
+    if (_saving) return;
+
+    final ExprResult result = _result;
+    if (result is ExprError) {
+      showToonError(context, result.message);
+      return;
+    }
+    if (result is! ExprOk) {
       showToonError(context, '请输入金额');
       return;
     }
+    final int amountCents = result.cents;
+
     if (_categoryId == null) {
       showToonError(context, '请选择分类');
       return;
     }
+
     final String? bookId;
     try {
       bookId = await ref.read(activeBookIdProvider.future);
@@ -203,6 +243,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       showToonError(context, '账本未就绪，无法保存');
       return;
     }
+
     final List<Account> accounts;
     try {
       accounts = await ref.read(accountsProvider.future);
@@ -222,7 +263,6 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     setState(() => _saving = true);
     try {
       final repo = ref.read(transactionRepositoryProvider);
-      final amountCents = yuanToCents(_amount);
       try {
         if (_isEdit) {
           await repo.update(
@@ -246,43 +286,31 @@ class _RecordPageState extends ConsumerState<RecordPage> {
           );
         }
       } catch (e) {
-        // 数据库锁 / 磁盘 / Drift 等非业务异常：不 pop、不报成功，保留输入。
         if (mounted) {
           showToonError(context, writeFailureMessage(e, action: '保存'));
         }
         return;
       }
-      // 「每月重复」：流水已经存好了，顺手建一条月度规则。
-      // 规则失败不回滚流水 —— 记账是主功能，提醒是加强项。
-      if (!_isEdit && _repeatMonthly) {
-        try {
-          final DateTime txDate =
-              DateTime.fromMillisecondsSinceEpoch(_occurredAtMs);
-          await ref.read(recurringRepositoryProvider).createRule(
-                bookId: bookId,
-                type: _type,
-                amountCents: amountCents,
-                cadence: 'monthly',
-                monthDay: txDate.day,
-                firstDueDate: nextMonthSameDay(dateKey(txDate)),
-                categoryId: _categoryId,
-                accountId: account.id,
-                note: _noteController.text.trim(),
-              );
-          await ref.read(recurringSchedulerProvider).reschedule(bookId);
-        } catch (_) {
-          // 静默：不影响这次记账
-        }
+
+      if (!_isEdit && _repeatCadence != null && !_repeatRuleCreated) {
+        _repeatRuleCreated = true;
+        await _createRepeatRule(
+          bookId: bookId,
+          amountCents: amountCents,
+          accountId: account.id,
+        );
       }
-      // 刷新首页 / 日历（go_router push 的 Future 在壳路由下不兑现 .then，
-      // 刷新必须在 pop 前由本页自己触发）
-      if (ref.context.mounted) {
-        unawaited(ref.read(ledgerProvider.notifier).refresh());
-        unawaited(ref.read(calendarProvider.notifier).refresh());
-        unawaited(ref.read(statsProvider.notifier).refresh());
-        ref.invalidate(yearDayIndexProvider);
-        // 资产页 watch 数据版本号，bump 即重算
-        ref.read(dataEpochProvider.notifier).bump();
+
+      _refreshAll();
+
+      if (again && !_isEdit) {
+        if (!mounted) return;
+        setState(() {
+          _expr = '';
+          _noteController.clear();
+        });
+        _flashSaved(amountCents);
+        return;
       }
       if (mounted) Navigator.of(context).pop(true);
     } finally {
@@ -290,182 +318,460 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     }
   }
 
+  /// 页内「已记 ¥X」提示，2 秒后自动消失（不遮挡键盘）。
+  void _flashSaved(int cents) {
+    _lastSavedTimer?.cancel();
+    setState(() => _lastSaved = '已记 ¥${centsToYuan(cents)}');
+    _lastSavedTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _lastSaved = null);
+    });
+  }
+
+  /// 周期性规则：失败不回滚流水（记账是主功能，提醒是加强项）。
+  Future<void> _createRepeatRule({
+    required String bookId,
+    required int amountCents,
+    required String accountId,
+  }) async {
+    final DateTime txDate = DateTime.fromMillisecondsSinceEpoch(_occurredAtMs);
+    final String cadence = _repeatCadence ?? 'monthly';
+    String firstDue;
+    int? monthDay;
+    int? weeklyDay;
+    int? yearlyMonth;
+    int? everyNDays;
+    switch (cadence) {
+      case 'weekly':
+        weeklyDay = txDate.weekday;
+        firstDue = dateKey(txDate.add(const Duration(days: 7)));
+      case 'yearly':
+        yearlyMonth = txDate.month;
+        monthDay = txDate.day;
+        firstDue = dateKey(DateTime(txDate.year + 1, txDate.month, txDate.day));
+      case 'every_n':
+        everyNDays = (int.tryParse(_everyNController.text) ?? 14).clamp(1, 365);
+        firstDue = dateKey(txDate.add(Duration(days: everyNDays)));
+      default:
+        monthDay = txDate.day;
+        firstDue = nextMonthSameDay(dateKey(txDate));
+    }
+    try {
+      await ref.read(recurringRepositoryProvider).createRule(
+            bookId: bookId,
+            type: _type,
+            amountCents: amountCents,
+            cadence: cadence,
+            monthDay: monthDay,
+            weeklyDay: weeklyDay,
+            yearlyMonth: yearlyMonth,
+            everyNDays: everyNDays,
+            firstDueDate: firstDue,
+            categoryId: _categoryId,
+            accountId: accountId,
+            note: _noteController.text.trim(),
+          );
+      await ref.read(recurringSchedulerProvider).reschedule(bookId);
+    } catch (_) {
+      // 静默：不影响这次记账
+    }
+  }
+
+  void _refreshAll() {
+    if (!ref.context.mounted) return;
+    unawaited(ref.read(ledgerProvider.notifier).refresh());
+    unawaited(ref.read(calendarProvider.notifier).refresh());
+    unawaited(ref.read(statsProvider.notifier).refresh());
+    ref.invalidate(yearDayIndexProvider);
+    ref.read(dataEpochProvider.notifier).bump();
+  }
+
+  void _onKey(String key) {
+    setState(() => _expr = applyExprKey(_expr, key));
+  }
+
+  // ── UI ────────────────────────────────────────────────────
+
   @override
   Widget build(BuildContext context) {
     final ToonPalette p = context.toon;
-    // 首页加载时就已解析并缓存，push 首帧直接有数据；若真未就绪（冷启动直进
-    // 编辑模式的极端情况），这一帧退化为轻量占位，provider 完成后自动重渲染
-    final categories =
+    final List<Category> categories =
         ref.watch(categoriesProvider).value ?? const <Category>[];
-    final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
-    final selected = _selectedCategory(categories);
-    final selectedAccount = _effectiveAccount(accounts);
+    final List<Account> accounts =
+        ref.watch(accountsProvider).value ?? const <Account>[];
+    final Account? account = _effectiveAccount(accounts);
+    final ExprResult result = _result;
+    final bool keyboardUp = MediaQuery.of(context).viewInsets.bottom > 0;
 
     return Scaffold(
-      // F7.9：保存入口只留底部一处（原右上角「保存」已移除，见 SPEC-F7.9）
       appBar: AppBar(title: Text(_isEdit ? '编辑流水' : '记一笔')),
       body: SafeArea(
-        // 原型这一页的 pbody 用 `--surface`（纯白），不是全局暖白画布
         child: Container(
           color: p.paper,
           child: Column(
             children: <Widget>[
-              // 滚动区。吸底栏是它的**兄弟**节点 → 按钮不随内容滚走。
-              // 外层用 Expanded 是因为键盘弹起时 body 会被压缩，吸底栏要跟着上移，
-              // 只能让滚动区吃掉剩余高度。
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                   child: Column(
                     children: <Widget>[
-                      Center(
-                        child: ToonSeg(
-                          labels: const <String>['支出', '收入'],
-                          index: _type == 'income' ? 1 : 0,
-                          onChanged: (int i) {
-                            setState(() {
-                              _type = i == 1 ? 'income' : 'expense';
-                              // 切类型后原分类不再适用，清空让用户重选
-                              final bool stillValid = categories.any(
-                                (Category c) =>
-                                    c.id == _categoryId && c.kind == _type,
-                              );
-                              if (!stillValid) _categoryId = null;
-                            });
-                          },
-                        ),
+                      ToonSeg(
+                        labels: const <String>['支出', '收入'],
+                        index: _type == 'income' ? 1 : 0,
+                        onChanged: (int i) {
+                          setState(() {
+                            _type = i == 1 ? 'income' : 'expense';
+                            final bool stillValid = categories.any(
+                              (Category c) =>
+                                  c.id == _categoryId && c.kind == _type,
+                            );
+                            if (!stillValid) _categoryId = null;
+                          });
+                        },
                       ),
-                      const SizedBox(height: 14),
-                      AmountKeyboard(
-                        value: _amount,
-                        onKey: (String key) => setState(
-                          () => _amount = applyAmountKey(_amount, key),
-                        ),
+                      const SizedBox(height: 10),
+                      CategoryGrid(
+                        categories: categories,
+                        kind: _type,
+                        selectedId: _categoryId,
+                        onSelected: (Category c) => setState(() {
+                          _categoryId = c.id;
+                          _type = c.kind;
+                        }),
+                        onCreateCategory: () => context.push('/categories'),
                       ),
-                      const SizedBox(height: 6),
-                      ToonField(
-                        label: '分类',
-                        value: selected?.name ?? '请选择分类',
-                        placeholder: selected == null,
-                        onTap: () => _pickCategory(categories),
-                        trailing: selected == null
-                            ? null
-                            : ToonAvatar(
-                                text: selected.name.isEmpty
-                                    ? '?'
-                                    : selected.name.substring(0, 1),
-                                small: true,
-                                bg: _type == 'income'
-                                    ? p.greenTint
-                                    : p.redTint,
-                                fg: _type == 'income' ? p.green : p.red,
-                              ),
-                      ),
-                      if (!_isEdit)
-                        ToonField(
-                          label: '每月重复',
-                          dashedTop: true,
-                          child: Row(
-                            children: <Widget>[
-                              Expanded(
-                                child: Text(
-                                  '每月 ${DateTime.fromMillisecondsSinceEpoch(_occurredAtMs).day} 号提醒',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: p.ink2,
-                                  ),
+                      const SizedBox(height: 8),
+                      _NoteField(controller: _noteController),
+                      const SizedBox(height: 10),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: <Widget>[
+                          Expanded(
+                            child: Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: <Widget>[
+                                _Chip(
+                                  label: _dateChipLabel(),
+                                  onTap: _pickDate,
                                 ),
-                              ),
-                              Switch(
-                                value: _repeatMonthly,
-                                onChanged: (bool v) =>
-                                    setState(() => _repeatMonthly = v),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ToonField(
-                        label: '日期',
-                        value: formatFullDay(
-                          DateTime.fromMillisecondsSinceEpoch(_occurredAtMs),
-                        ),
-                        onTap: _pickDate,
-                        dashedTop: true,
-                      ),
-                      ToonField(
-                        label: '备注',
-                        dashedTop: true,
-                        child: TextField(
-                          controller: _noteController,
-                          style: const TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                          // 原型这里是裸 input（`style="border:0"`）：必须逐项关掉主题的
-                          // 填充 + 描边，否则 `InputDecoration.collapsed` 仍会吃到
-                          // `inputDecorationTheme.filled` 渲染出一个白框。
-                          decoration: InputDecoration(
-                            hintText: '选填',
-                            hintStyle: TextStyle(
-                              color: p.ink3,
-                              fontWeight: FontWeight.w600,
+                                _Chip(
+                                  label: account?.name ?? '请选择账户',
+                                  onTap: () => _pickAccount(accounts),
+                                ),
+                                if (!_isEdit)
+                                  _Chip(
+                                    label: _repeatLabel(),
+                                    active: _repeatCadence != null,
+                                    onTap: _toggleRepeat,
+                                  ),
+                              ],
                             ),
-                            filled: false,
-                            isDense: true,
-                            contentPadding: EdgeInsets.zero,
-                            border: InputBorder.none,
-                            enabledBorder: InputBorder.none,
-                            focusedBorder: InputBorder.none,
-                            errorBorder: InputBorder.none,
-                            focusedErrorBorder: InputBorder.none,
                           ),
-                        ),
+                          const SizedBox(width: 8),
+                          _AmountDisplay(
+                            expr: _expr,
+                            result: result,
+                            savedHint: _lastSaved,
+                          ),
+                        ],
                       ),
-                      // F7.7 A.0：第 4 个字段「账户」；默认沿用列表首个（老行为不变）
-                      ToonField(
-                        label: '账户',
-                        value: selectedAccount?.name ?? '请选择账户',
-                        placeholder: selectedAccount == null,
-                        onTap: () => _pickAccount(accounts),
-                        dashedTop: true,
-                        trailing: selectedAccount == null
-                            ? null
-                            : ToonAvatar(
-                                text: selectedAccount.name.isEmpty
-                                    ? '?'
-                                    : selectedAccount.name.substring(0, 1),
-                                small: true,
-                              ),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        '保存后首页 / 日历 / 统计 / 资产同步刷新',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: p.ink2,
-                        ),
+                      const SizedBox(height: 8),
+                      ExprKeypad(
+                        onKey: _onKey,
+                        onClear: () => setState(() => _expr = ''),
+                        onSave: _save,
+                        onAgain: _isEdit ? null : () => _save(again: true),
+                        saveEnabled: _canSave,
                       ),
                     ],
                   ),
                 ),
               ),
-              // F7.9 吸底保存栏：全页唯一的保存入口，常驻视口底部。
-              // 顶部墨色描边与 AppBar 底边对称（同一 `Tok.bw`）。
-              Container(
-                decoration: BoxDecoration(
-                  color: p.paper,
-                  border: Border(
-                    top: BorderSide(color: p.ink, width: Tok.bw),
+              // 系统输入法（备注）弹起时键盘被顶掉，用细条兜底
+              if (keyboardUp)
+                Container(
+                  decoration: BoxDecoration(
+                    color: p.paper,
+                    border: Border(
+                      top: BorderSide(color: p.ink, width: Tok.bw),
+                    ),
+                  ),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: Row(
+                    children: <Widget>[
+                      if (!_isEdit) ...<Widget>[
+                        Expanded(
+                          child: ToonButton(
+                            label: '再记',
+                            kind: ToonButtonKind.tonal,
+                            onPressed:
+                                _canSave ? () => _save(again: true) : null,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      Expanded(
+                        child: ToonButton(
+                          label: _isEdit ? '保存修改' : '保存',
+                          onPressed: _canSave ? _save : null,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                child: ToonButton(
-                  label: _isEdit ? '保存修改' : '记一笔',
-                  block: true,
-                  onPressed: _saving ? null : _save,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _dateChipLabel() {
+    final DateTime d = DateTime.fromMillisecondsSinceEpoch(_occurredAtMs);
+    final DateTime now = DateTime.now();
+    final bool sameDay =
+        d.year == now.year && d.month == now.month && d.day == now.day;
+    if (sameDay) return '今天';
+    return '${d.month}-${d.day.toString().padLeft(2, '0')}';
+  }
+}
+
+// ── 小部件 ──────────────────────────────────────────────────
+
+class _Chip extends StatelessWidget {
+  const _Chip({
+    required this.label,
+    required this.onTap,
+    this.active = false,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final ToonPalette p = context.toon;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 120),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: active ? p.brandTint : p.paper,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: active ? p.brandDeep : p.ink,
+            width: 1.5,
+          ),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: active ? p.brandInk : p.ink2,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AmountDisplay extends StatelessWidget {
+  const _AmountDisplay({
+    required this.expr,
+    required this.result,
+    this.savedHint,
+  });
+
+  final String expr;
+  final ExprResult result;
+
+  /// 再记成功后的「已记 ¥X」；只在金额为空时显示。
+  final String? savedHint;
+
+  @override
+  Widget build(BuildContext context) {
+    final ToonPalette p = context.toon;
+    final String? hint = switch (result) {
+      ExprOk(:final int cents) => '= ¥${centsToYuan(cents)}',
+      ExprError(:final String message) => message,
+      ExprEmpty() => expr.isEmpty ? savedHint : null,
+    };
+    final bool error = result is ExprError;
+    return SizedBox(
+      width: 150,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: <Widget>[
+          Container(
+            width: double.infinity,
+            height: 44,
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: p.paper,
+              borderRadius: BorderRadius.circular(Tok.rMd),
+              border: Border.all(color: p.ink, width: Tok.bw),
+            ),
+            child: Text(
+              expr.isEmpty ? '0.00' : '¥$expr',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -0.5,
+                color: expr.isEmpty ? p.ink3 : p.ink,
+              ),
+            ),
+          ),
+          if (hint != null) ...<Widget>[
+            const SizedBox(height: 3),
+            Text(
+              hint,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: error ? p.red : p.ink2,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _NoteField extends StatelessWidget {
+  const _NoteField({required this.controller});
+
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final ToonPalette p = context.toon;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+      decoration: BoxDecoration(
+        color: p.paper,
+        borderRadius: BorderRadius.circular(Tok.rMd),
+        border: Border.all(color: p.ink, width: Tok.bw),
+      ),
+      child: TextField(
+        controller: controller,
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        inputFormatters: <TextInputFormatter>[
+          LengthLimitingTextInputFormatter(80),
+        ],
+        decoration: InputDecoration(
+          hintText: '点击输入备注',
+          hintStyle: TextStyle(color: p.ink3, fontWeight: FontWeight.w600),
+          filled: false,
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+        ),
+      ),
+    );
+  }
+}
+
+/// 重复方式弹层：不重复 / 每月 / 每周 / 每年 / 每 N 天。
+class _RepeatSheet extends StatefulWidget {
+  const _RepeatSheet({
+    required this.initial,
+    required this.date,
+    required this.everyNController,
+  });
+
+  final String? initial;
+  final DateTime date;
+  final TextEditingController everyNController;
+
+  @override
+  State<_RepeatSheet> createState() => _RepeatSheetState();
+}
+
+class _RepeatSheetState extends State<_RepeatSheet> {
+  late String? _value = widget.initial ?? 'monthly';
+
+  @override
+  Widget build(BuildContext context) {
+    final ToonPalette p = context.toon;
+    final DateTime d = widget.date;
+    final Map<String, String> options = <String, String>{
+      '': '不重复',
+      'monthly': '每月 ${d.day} 日',
+      'weekly': '每周${weekdayText(d.weekday)}',
+      'yearly': '每年 ${d.month}-${d.day}',
+      'every_n': '每 N 天',
+    };
+    return SafeArea(
+      top: false,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.7,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                '重复',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                  color: p.ink,
                 ),
+              ),
+              const SizedBox(height: 4),
+            for (final MapEntry<String, String> e in options.entries)
+              RadioListTile<String>(
+                value: e.key,
+                // ignore: deprecated_member_use
+                groupValue: _value,
+                contentPadding: EdgeInsets.zero,
+                title: Text(e.value),
+                // ignore: deprecated_member_use
+                onChanged: (String? v) => setState(() => _value = v),
+              ),
+            if (_value == 'every_n')
+              Row(
+                children: <Widget>[
+                  const Text('每隔'),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 70,
+                    child: TextField(
+                      controller: widget.everyNController,
+                      keyboardType: TextInputType.number,
+                      textAlign: TextAlign.center,
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Text('天'),
+                ],
+              ),
+            const SizedBox(height: 12),
+              ToonButton(
+                label: '确定',
+                block: true,
+                onPressed: () => Navigator.of(context).pop(_value ?? ''),
               ),
             ],
           ),

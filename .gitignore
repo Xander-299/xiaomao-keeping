@@ -133,6 +133,9 @@ __pycache__/
 /docs/perf/
 /docs/design/
 
+# 设计原型（墨刀导出的 html）不入库，只留本机
+docs/shots/*.html
+
 # 截图变体（构建时由 tool/gen_shots.js 生成，不入库）
 /docs/shots/*-270.jpg
 /docs/shots/*.webp
