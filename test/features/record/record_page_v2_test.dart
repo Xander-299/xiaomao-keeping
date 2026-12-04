@@ -14,6 +14,7 @@ import 'package:yanxin/data/repositories/category_repository.dart';
 import 'package:yanxin/data/repositories/recurring_repository.dart';
 import 'package:yanxin/data/repositories/transaction_repository.dart';
 import 'package:yanxin/features/record/presentation/record_page.dart';
+import 'package:yanxin/features/record/presentation/widgets/category_grid.dart';
 import 'package:yanxin/features/recurring/application/recurring_providers.dart';
 
 import '../../helpers/fake_recurring_notifier.dart';
@@ -36,9 +37,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-        appDatabaseProvider.overrideWithValue(db),
-        recurringNotifierProvider.overrideWithValue(FakeRecurringNotifier()),
-      ],
+          appDatabaseProvider.overrideWithValue(db),
+          recurringNotifierProvider.overrideWithValue(FakeRecurringNotifier()),
+        ],
         child: MaterialApp(home: RecordPage(txId: txId)),
       ),
     );
@@ -67,8 +68,7 @@ void main() {
     expect(tester.widget<ToonPress>(recordKey('保存')).onTap, isNull);
   });
 
-  testWidgets('再记：保存后清金额与备注、保留分类，页面不退出',
-      (WidgetTester tester) async {
+  testWidgets('再记：保存后清金额与备注、保留分类，页面不退出', (WidgetTester tester) async {
     await pumpPage(tester);
     await type(tester, <String>['1', '2']);
     await pickCategory(tester, '餐饮');
@@ -86,21 +86,24 @@ void main() {
     expect(find.widgetWithText(AppBar, '记一笔'), findsOneWidget);
     // 金额清空、备注清空
     expect(find.text('0.00'), findsOneWidget);
-    final TextField note = tester.widget<TextField>(find.byType(TextField).first);
+    final TextField note = tester.widget<TextField>(
+      find.byType(TextField).first,
+    );
     expect(note.controller!.text, isEmpty);
     // 分类保留（一级「餐饮」仍以选中态显示）
     expect(find.text('餐饮'), findsOneWidget);
     // 落库一笔
     final DateTime now = DateTime.now();
-    final List<TxRow> rows =
-        await TransactionRepository(db).listByMonth(bookId, now.year, now.month);
+    final List<TxRow> rows = await TransactionRepository(db)
+        .listByMonth(bookId, now.year, now.month);
     expect(rows, hasLength(1));
     expect(rows.single.amountCents, 1200);
   });
 
   testWidgets('编辑模式：没有「再记」', (WidgetTester tester) async {
-    final String cashId =
-        (await AccountRepository(db).listByBook(bookId)).first.id;
+    final String cashId = (await AccountRepository(db).listByBook(bookId))
+        .first
+        .id;
     final Category cat = (await CategoryRepository(db).listByBook(bookId))
         .firstWhere((Category c) => c.kind == 'expense' && c.parentId == null);
     final TxRow tx = await TransactionRepository(db).create(
@@ -120,8 +123,7 @@ void main() {
     expect(find.text('¥5.00'), findsOneWidget);
   });
 
-  testWidgets('每月重复 chip：开启后保存会建一条月度规则',
-      (WidgetTester tester) async {
+  testWidgets('每月重复 chip：开启后保存会建一条月度规则', (WidgetTester tester) async {
     await pumpPage(tester);
 
     await tapChip(tester, '每月重复');
@@ -131,13 +133,97 @@ void main() {
     await pickCategory(tester, '餐饮');
     await tapRecordSave(tester);
 
-    final List<RecurringRuleRow> rules =
-        await RecurringRepository(db, TransactionRepository(db))
-            .listRules(bookId);
+    final List<RecurringRuleRow> rules = await RecurringRepository(
+      db,
+      TransactionRepository(db),
+    ).listRules(bookId);
     expect(rules, hasLength(1));
     expect(rules.single.cadence, 'monthly');
     expect(rules.single.monthDay, DateTime.now().day);
     expect(rules.single.amountCents, 9900);
+  });
+
+  testWidgets('高屏：宫格按可用高度加行，备注贴住 chip 行（无死白）', (WidgetTester tester) async {
+    // 真机口径：411×914 dp（Redmi K50 1080×2400 @420dpi）
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+
+    await pumpPage(tester);
+
+    // 预置 11 个支出一级分类：3 行 = 每页 15 个 → 一页装完（第 11 个「其他」可见）
+    expect(find.text('通讯'), findsOneWidget);
+    expect(find.text('其他'), findsOneWidget);
+
+    // 备注底 → chip 顶：行距 7 + chip 在 56dp 金额行里垂直居中（≈19）
+    // 改前这里是 150dp+ 的死白
+    final DateTime now = DateTime.now();
+    final String day = '${now.month}-${now.day.toString().padLeft(2, '0')}';
+    final double noteBottom = tester
+        .getBottomLeft(find.byType(TextField).first)
+        .dy;
+    final double chipsTop = tester.getTopLeft(find.text(day)).dy;
+    expect(chipsTop - noteBottom, lessThan(30));
+    expect(chipsTop - noteBottom, greaterThan(6));
+  });
+
+  testWidgets('日期 chip 一律「月-日」；金额框跟 chip 同一行、在右侧', (WidgetTester tester) async {
+    await pumpPage(tester);
+
+    // 不再出现「今天」
+    expect(find.text('今天'), findsNothing);
+    final DateTime now = DateTime.now();
+    final String expectDay =
+        '${now.month}-${now.day.toString().padLeft(2, '0')}';
+    expect(find.text(expectDay), findsOneWidget);
+
+    // 金额框在 chip 行右侧、同一水平线上（原型：chip 左 + 金额 143×56 右）
+    final Rect amount = tester.getRect(find.text('0.00'));
+    final Rect date = tester.getRect(find.text(expectDay));
+    expect(amount.center.dx, greaterThan(date.center.dx));
+    expect((amount.center.dy - date.center.dy).abs(), lessThan(20));
+
+    // 三枚 chip 等宽均分：三个格心等距（±2dp）
+    final double c1 = tester.getCenter(find.text(expectDay)).dx;
+    final double c2 = tester.getCenter(find.text('现金')).dx;
+    final double c3 = tester.getCenter(find.text('每月重复')).dx;
+    expect((c2 - c1) - (c3 - c2), closeTo(0, 2));
+  });
+
+  testWidgets('宫格只有一页时，左右滑动切换支出 / 收入', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+
+    await pumpPage(tester);
+    expect(find.text('餐饮'), findsOneWidget);
+
+    // 左滑 → 收入分类（工资）
+    await tester.drag(find.text('餐饮'), const Offset(-260, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('工资'), findsOneWidget);
+    expect(find.text('餐饮'), findsNothing);
+
+    // 右滑 → 回到支出
+    await tester.drag(find.text('工资'), const Offset(260, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('餐饮'), findsOneWidget);
+    expect(find.text('工资'), findsNothing);
+  });
+
+  testWidgets('矮屏（800×600）：放不下的分类靠宫格内竖向滚动', (WidgetTester tester) async {
+    await pumpPage(tester);
+
+    final Finder gridScroll = find.descendant(
+      of: find.byType(CategoryGrid),
+      matching: find.byType(SingleChildScrollView),
+    );
+    expect(gridScroll, findsOneWidget, reason: '11 个分类在 600dp 高里放不下');
+
+    // 往下滚能看到并选中「其他」
+    await tester.drag(gridScroll, const Offset(0, -240));
+    await tester.pumpAndSettle();
+    expect(find.text('其他'), findsOneWidget);
   });
 
   testWidgets('再记 + 每月重复：连记两笔只建一条规则', (WidgetTester tester) async {
@@ -156,13 +242,14 @@ void main() {
     await tester.tap(recordKey('再记'));
     await tester.pumpAndSettle();
 
-    final List<RecurringRuleRow> rules =
-        await RecurringRepository(db, TransactionRepository(db))
-            .listRules(bookId);
+    final List<RecurringRuleRow> rules = await RecurringRepository(
+      db,
+      TransactionRepository(db),
+    ).listRules(bookId);
     expect(rules, hasLength(1), reason: '同一次进页面只建一条规则');
     final DateTime now = DateTime.now();
-    final List<TxRow> rows =
-        await TransactionRepository(db).listByMonth(bookId, now.year, now.month);
+    final List<TxRow> rows = await TransactionRepository(db)
+        .listByMonth(bookId, now.year, now.month);
     expect(rows, hasLength(2));
   });
 }
