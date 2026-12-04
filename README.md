@@ -65,16 +65,16 @@
 | **armeabi-v7a** | 32 位 ARM 老机型 | 35.2 MB | [下载][apk-armv7] |
 | **x86_64** | 模拟器 / Intel 设备 | 42.1 MB | [下载][apk-x64] |
 
-- 版本 **0.8.23**（记一笔改版：金额支持四则 + 括号表达式并实时预览；分类改成内嵌宫格；保存 / 再记进键盘；三包同版本、同一把正式签名 `CN=yanxin`）
+- 版本 **0.8.24**（记一笔改版：金额支持四则 + 括号表达式并实时预览；分类改成内嵌宫格；保存 / 再记进键盘；本版为真机修正版；三包同版本、同一把正式签名 `CN=yanxin`）
   · 最低 **Android 7.0** · 全部包见 [Releases][releases]
 - 按手机架构选一个即可：不确定就选 **arm64-v8a**（近五年的手机都是它）
 - 装好后首次会弹 7 页新手引导；卸载即删除本机数据（开了云同步的话，云端副本可在「我的 → 云同步」注销），想留档请先「我的 → 数据导出」
 
 > ⚠️ 未上架任何应用商店。系统提示「未知来源」时，允许**当前这个文件管理器**安装即可。
 
-[apk-arm64]: https://github.com/Xander-299/xiaomao-keeping/releases/download/v0.8.23/yanxin-v0.8.23-arm64-v8a-release.apk
-[apk-armv7]: https://github.com/Xander-299/xiaomao-keeping/releases/download/v0.8.23/yanxin-v0.8.23-armeabi-v7a-release.apk
-[apk-x64]: https://github.com/Xander-299/xiaomao-keeping/releases/download/v0.8.23/yanxin-v0.8.23-x86_64-release.apk
+[apk-arm64]: https://github.com/Xander-299/xiaomao-keeping/releases/download/v0.8.24/yanxin-v0.8.24-arm64-v8a-release.apk
+[apk-armv7]: https://github.com/Xander-299/xiaomao-keeping/releases/download/v0.8.24/yanxin-v0.8.24-armeabi-v7a-release.apk
+[apk-x64]: https://github.com/Xander-299/xiaomao-keeping/releases/download/v0.8.24/yanxin-v0.8.24-x86_64-release.apk
 [releases]: https://github.com/Xander-299/xiaomao-keeping/releases
 
 ---
