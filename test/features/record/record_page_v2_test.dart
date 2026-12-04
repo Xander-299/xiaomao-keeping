@@ -124,8 +124,7 @@ void main() {
       (WidgetTester tester) async {
     await pumpPage(tester);
 
-    await tester.tap(find.text('每月重复'));
-    await tester.pumpAndSettle();
+    await tapChip(tester, '每月重复');
     expect(find.text('每月 ${DateTime.now().day} 日'), findsOneWidget);
 
     await type(tester, <String>['9', '9']);
@@ -144,8 +143,7 @@ void main() {
   testWidgets('再记 + 每月重复：连记两笔只建一条规则', (WidgetTester tester) async {
     await pumpPage(tester);
 
-    await tester.tap(find.text('每月重复'));
-    await tester.pumpAndSettle();
+    await tapChip(tester, '每月重复');
     await type(tester, <String>['9', '9']);
     await pickCategory(tester, '餐饮');
 

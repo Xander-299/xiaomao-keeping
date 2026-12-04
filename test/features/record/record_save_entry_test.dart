@@ -68,6 +68,7 @@ void main() {
 
     // 细条里的保存按钮（ToonButton）出现，键盘里的保存键仍在
     expect(find.widgetWithText(ToonButton, '保存'), findsOneWidget);
-    expect(find.widgetWithText(ToonPress, '保存'), findsOneWidget);
+    // 系统键盘顶掉自绘键盘：键盘收起，细条接管保存/再记
+    expect(find.widgetWithText(ToonPress, '保存'), findsNothing);
   });
 }
