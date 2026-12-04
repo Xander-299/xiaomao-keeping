@@ -10,10 +10,16 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// 选中 [name]（先点一级；若进了子列表再点「不细分」）。
 Future<void> pickCategory(WidgetTester tester, String name) async {
-  await tester.tap(find.text(name).last);
+  // 宫格在滚动区里：先滚进视口再点（否则会点到 AppBar 后面的离屏节点）
+  final Finder cell = find.text(name).last;
+  await tester.ensureVisible(cell);
+  await tester.pumpAndSettle();
+  await tester.tap(cell);
   await tester.pumpAndSettle();
   final Finder drill = find.text('$name（不细分）');
   if (drill.evaluate().isNotEmpty) {
+    await tester.ensureVisible(drill.last);
+    await tester.pumpAndSettle();
     await tester.tap(drill.last);
     await tester.pumpAndSettle();
   }
@@ -25,7 +31,11 @@ Future<void> pickSubCategory(
   String parent,
   String child,
 ) async {
+  await tester.ensureVisible(find.text(parent).last);
+  await tester.pumpAndSettle();
   await tester.tap(find.text(parent).last);
+  await tester.pumpAndSettle();
+  await tester.ensureVisible(find.text(child).last);
   await tester.pumpAndSettle();
   await tester.tap(find.text(child).last);
   await tester.pumpAndSettle();
