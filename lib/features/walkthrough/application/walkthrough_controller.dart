@@ -169,7 +169,18 @@ class WalkthroughController extends Notifier<WalkthroughState> {
   /// 长按日历格子（打开了当天记账）。
   void onDayLongPressed() {
     if (!state.active || state.step != WalkthroughStep.calendarLongPress) return;
-    _go(WalkthroughStep.calendarSwipe);
+    // 记一笔页盖在日历上：先让用户返回，回来才点亮月历
+    state = state.copyWith(
+      step: WalkthroughStep.calendarSwipe,
+      phase: WalkthroughPhase.pickCategory,
+      pendingBack: true,
+    );
+  }
+
+  /// 「记一笔」关掉了（从任何路径返回）→ 回到目标页。
+  void onPageReturned() {
+    if (!state.active || !state.pendingBack) return;
+    state = state.copyWith(pendingBack: false);
   }
 
   /// 月历翻月了。

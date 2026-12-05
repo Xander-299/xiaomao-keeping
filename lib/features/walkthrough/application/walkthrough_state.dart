@@ -67,6 +67,7 @@ class WalkthroughState {
     this.step = WalkthroughStep.recordEntry,
     this.phase = WalkthroughPhase.pickCategory,
     this.pendingTab,
+    this.pendingBack = false,
   });
 
   /// 首启首页底部那条「要不要导览？」浮条。
@@ -81,6 +82,10 @@ class WalkthroughState {
   /// 导览要求切到某个 tab（0 首页 / 1 日历 / 2 资产 / 3 我的）；壳消费后清空。
   final int? pendingTab;
 
+  /// 第 ④ 步长按后推开了「记一笔」：等它关掉才算回到目标页。
+  /// true 期间导览层不拦点击、气泡改说「先返回上一页」。
+  final bool pendingBack;
+
   WalkthroughState copyWith({
     bool? bannerVisible,
     bool? active,
@@ -88,6 +93,7 @@ class WalkthroughState {
     WalkthroughPhase? phase,
     int? pendingTab,
     bool clearPendingTab = false,
+    bool? pendingBack,
   }) =>
       WalkthroughState(
         bannerVisible: bannerVisible ?? this.bannerVisible,
@@ -95,5 +101,6 @@ class WalkthroughState {
         step: step ?? this.step,
         phase: phase ?? this.phase,
         pendingTab: clearPendingTab ? null : (pendingTab ?? this.pendingTab),
+        pendingBack: pendingBack ?? this.pendingBack,
       );
 }

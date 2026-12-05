@@ -90,8 +90,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(c.read(walkthroughProvider).step, WalkthroughStep.calendarSwipe);
     // 直接 pop（这条用例只关心「返回后能继续第 ⑤ 步」）
+    expect(c.read(walkthroughProvider).pendingBack, isTrue);
     Navigator.of(tester.element(find.byType(RecordPage))).pop();
     await tester.pumpAndSettle();
+    expect(c.read(walkthroughProvider).pendingBack, isFalse, reason: '返回后应点亮月历');
 
     // 第 ⑤ 步：月历左右滑
     expect(find.byKey(wtMonthKey), findsOneWidget);

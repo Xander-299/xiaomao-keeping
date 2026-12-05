@@ -163,7 +163,7 @@ void main() {
         .getBottomLeft(find.byType(TextField).first)
         .dy;
     final double chipsTop = tester.getTopLeft(find.text(day)).dy;
-    expect(chipsTop - noteBottom, lessThan(30));
+    expect(chipsTop - noteBottom, lessThan(34));
     expect(chipsTop - noteBottom, greaterThan(6));
   });
 

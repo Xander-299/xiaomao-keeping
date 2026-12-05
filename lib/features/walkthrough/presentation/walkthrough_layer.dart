@@ -66,14 +66,14 @@ class _WalkthroughLayerState extends ConsumerState<WalkthroughLayer> {
     return ValueListenableBuilder<int>(
       valueListenable: walkthroughPopupDepth,
       builder: (BuildContext context, int popupDepth, Widget? _) {
-        // 有弹层（二级分类 / 删除确认框）时放行点击：遮罩照画，但不吃事件，
-        // 否则用户点不到弹层里的按钮。
-        final bool block = measured != null && popupDepth == 0;
+        // 有弹层（二级分类 / 删除确认）时整层撤掉：既不吃点击，也不再压暗弹层。
+        if (popupDepth > 0) return const SizedBox.shrink();
+        final bool block = measured != null;
         return Stack(
           children: <Widget>[
-            if (measured == null)
-              _Scrim(onTap: _noop, ignoring: !block)
-            else ...<Widget>[
+            // 目标不在当前页（等用户返回）时不压暗屏幕：只留一句「先返回上一页」，
+            // 否则页面看着像被禁用，用户不敢点返回。
+            if (measured != null) ...<Widget>[
               _Scrim(
                 rect: Rect.fromLTRB(0, 0, size.width, measured.top),
                 onTap: _noop,
@@ -129,6 +129,8 @@ class _WalkthroughLayerState extends ConsumerState<WalkthroughLayer> {
                 top: _bubbleTop(measured, size),
                 child: _Bubble(
                 state: s,
+                // 目标不在当前页（例如还在刚推开的那一页上）→ 提示先返回
+                needsBack: measured == null,
                 onSkip: () => ref.read(walkthroughProvider.notifier).skipStep(),
                 onExit: () => ref.read(walkthroughProvider.notifier).exit(),
               ),
@@ -145,6 +147,9 @@ class _WalkthroughLayerState extends ConsumerState<WalkthroughLayer> {
     final GlobalKey? key = walkthroughTargetKey(s);
     final BuildContext? c = key?.currentContext;
     if (c == null) return null;
+    // 第 ④ 步长按后推开了「记一笔」：等它关掉（pendingBack）期间既退化成居中气泡，
+    // 也不能拦点击 —— 否则用户点不了返回。
+    if (s.pendingBack) return null;
     final RenderObject? ro = c.findRenderObject();
     if (ro is! RenderBox || !ro.hasSize) return null;
     final Offset origin = ro.localToGlobal(Offset.zero);
@@ -197,9 +202,13 @@ class _Bubble extends StatelessWidget {
     required this.state,
     required this.onSkip,
     required this.onExit,
+    this.needsBack = false,
   });
 
   final WalkthroughState state;
+
+  /// true = 当前不在目标页上，先让用户返回。
+  final bool needsBack;
   final VoidCallback onSkip;
   final VoidCallback onExit;
 
@@ -252,6 +261,17 @@ class _Bubble extends StatelessWidget {
               color: p.ink2,
             ),
           ),
+          if (needsBack) ...<Widget>[
+            const SizedBox(height: 6),
+            Text(
+              '先返回上一页，回来继续。',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+                color: p.brandInk,
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           Row(
             children: <Widget>[
