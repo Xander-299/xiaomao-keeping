@@ -17,6 +17,7 @@ class ExprKeypad extends StatelessWidget {
     required this.onSave,
     required this.saveEnabled,
     this.onAgain,
+    this.saveKey,
   });
 
   /// 普通按键（'0'-'9' `.` `(` `)` `+` `-` `×` `÷`）。
@@ -31,6 +32,9 @@ class ExprKeypad extends StatelessWidget {
   final VoidCallback? onAgain;
 
   final bool saveEnabled;
+
+  /// 「保存」键的锚点（新手导览 F7.25 要点亮它）。
+  final GlobalKey? saveKey;
 
   static const List<List<String>> _rows = <List<String>>[
     <String>['1', '2', '3', '(', ')'],
@@ -102,7 +106,9 @@ class ExprKeypad extends StatelessWidget {
           ),
         );
       case _kSave:
-        return ToonPress(
+        return KeyedSubtree(
+          key: saveKey,
+          child: ToonPress(
           dx: 2,
           dy: 2,
           onTap: saveEnabled ? onSave : null,
@@ -116,6 +122,7 @@ class ExprKeypad extends StatelessWidget {
                 color: saveEnabled ? p.onBrand : p.ink3,
               ),
             ),
+          ),
           ),
         );
       default:

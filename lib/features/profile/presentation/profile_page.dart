@@ -9,6 +9,7 @@ import 'package:yanxin/core/theme/tokens.dart';
 import 'package:yanxin/core/theme/toon.dart';
 import 'package:yanxin/data/providers/book_providers.dart';
 import 'package:yanxin/features/export/presentation/export_sheet.dart';
+import 'package:yanxin/features/walkthrough/application/walkthrough_controller.dart';
 import 'package:yanxin/ui_kit/app_settings_tile.dart';
 
 /// 我的。
@@ -36,9 +37,15 @@ class ProfilePage extends ConsumerWidget {
                   children: <Widget>[
                     AppSettingsTile(
                       icon: Icons.tips_and_updates_outlined,
-                      title: '新手引导',
-                      subtitle: '没有文字的按钮、藏起来的手势，30 秒看懂',
-                      onTap: () => context.push('/onboarding'),
+                      title: '新手导览',
+                      subtitle: '边做边学：记一笔、删一笔、长按日历，共五步',
+                      // F7.25：导览是盖在真实页面上的，先回首页再开始
+                      onTap: () {
+                        ref
+                            .read(walkthroughProvider.notifier)
+                            .start();
+                        context.go('/');
+                      },
                     ),
                     AppSettingsTile(
                       icon: Icons.label_outline_rounded,

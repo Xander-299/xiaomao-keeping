@@ -35,6 +35,7 @@ import 'package:yanxin/features/recurring/application/recurrence_rule.dart';
 import 'package:yanxin/features/recurring/application/recurring_providers.dart';
 import 'package:yanxin/features/shared/write_failure.dart';
 import 'package:yanxin/features/stats/application/stats_controller.dart';
+import 'package:yanxin/features/walkthrough/application/walkthrough_controller.dart';
 
 import '../application/amount_expression.dart';
 import 'widgets/account_picker_sheet.dart';
@@ -87,6 +88,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   /// 支出 / 收入 的横向翻页（第 0 页支出、第 1 页收入）。
   final PageController _typePages = PageController();
 
+  /// 导览 notifier（`dispose()` 里不能再 `ref.read`，所以在 `initState` 取好）。
+  WalkthroughController? _walkthrough;
+
   /// 「已记 ¥X」的页内提示（不用 SnackBar：它会盖住键盘底排，正好挡住再记键）。
   String? _lastSaved;
   Timer? _lastSavedTimer;
@@ -97,13 +101,25 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   @override
   void initState() {
     super.initState();
+    _walkthrough = ref.read(walkthroughProvider.notifier);
     _occurredAtMs =
         widget.occurredAtMs ?? DateTime.now().millisecondsSinceEpoch;
     if (_isEdit) unawaited(_loadTx());
+    // 导览第 ① 步靠这个事件前进（F7.25）：在首帧后再报，避免 setState during build
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+      if (!mounted) return;
+      ref.read(walkthroughProvider.notifier).onRecordOpened();
+    });
   }
 
   @override
   void dispose() {
+    // 导览第 ④ 步：从日历长按进来、看完返回 → 通知导览「回到目标页了」
+    try {
+      _walkthrough?.onPageReturned();
+    } catch (_) {
+      // 导览是锦上添花：任何异常都不该影响退出记账页
+    }
     _lastSavedTimer?.cancel();
     _typePages.dispose();
     _noteController.dispose();
@@ -323,6 +339,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       }
 
       _refreshAll();
+      ref.read(walkthroughProvider.notifier).onSaved();
 
       if (again && !_isEdit) {
         if (!mounted) return;
@@ -413,6 +430,10 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       FocusScope.of(context).unfocus();
     }
     setState(() => _expr = applyExprKey(_expr, key));
+    // 导览第 ② 步：金额一合法就把气泡挪到「保存」上（F7.25）
+    if (_result is ExprOk) {
+      ref.read(walkthroughProvider.notifier).onAmountReady();
+    }
   }
 
   // ── UI ────────────────────────────────────────────────────
@@ -471,6 +492,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
 
               Widget gridFor(String kind) {
                 final Widget grid = CategoryGrid(
+                  // 只在「当前显示的那一页」挂锚点：两页同时构建，用同一个 GlobalKey 会撞
+                  firstCellKey: kind == _type ? wtCategoryGridKey : null,
                   categories: categories,
                   kind: kind,
                   selectedId: _type == kind ? _categoryId : null,
@@ -480,6 +503,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                       _categoryId = c.id;
                       _type = c.kind;
                     });
+                    ref.read(walkthroughProvider.notifier).onCategoryPicked();
                   },
                   onCreateCategory: () => context.push('/categories'),
                 );
@@ -572,8 +596,10 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                   // 键盘吸底（原型里它就在屏幕下方）；系统输入法弹起时隐藏，改由细条兜底
                   if (!keyboardUp)
                     Padding(
+                      key: wtKeypadKey,
                       padding: const EdgeInsets.fromLTRB(16, 7, 16, 10),
                       child: ExprKeypad(
+                        saveKey: wtSaveKey,
                         onKey: _onKey,
                         onClear: () => setState(() => _expr = ''),
                         onSave: _save,
@@ -649,7 +675,7 @@ class _Chip extends StatelessWidget {
         // 原型 chip 高 40（我先前是 32，和 56 高的金额框并排时上下空太多）
         constraints: const BoxConstraints(minHeight: 40),
         alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
         decoration: BoxDecoration(
           color: active ? p.brandTint : p.paper,
           borderRadius: BorderRadius.circular(999),
@@ -661,7 +687,7 @@ class _Chip extends StatelessWidget {
           textAlign: TextAlign.center,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 12,
+            fontSize: 11.5,
             fontWeight: FontWeight.w700,
             color: active ? p.brandInk : p.ink2,
           ),
