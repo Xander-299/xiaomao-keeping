@@ -35,6 +35,7 @@ import 'package:yanxin/features/recurring/application/recurrence_rule.dart';
 import 'package:yanxin/features/recurring/application/recurring_providers.dart';
 import 'package:yanxin/features/shared/write_failure.dart';
 import 'package:yanxin/features/stats/application/stats_controller.dart';
+import 'package:yanxin/features/walkthrough/application/walkthrough_controller.dart';
 
 import '../application/amount_expression.dart';
 import 'widgets/account_picker_sheet.dart';
@@ -100,6 +101,11 @@ class _RecordPageState extends ConsumerState<RecordPage> {
     _occurredAtMs =
         widget.occurredAtMs ?? DateTime.now().millisecondsSinceEpoch;
     if (_isEdit) unawaited(_loadTx());
+    // 导览第 ① 步靠这个事件前进（F7.25）：在首帧后再报，避免 setState during build
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+      if (!mounted) return;
+      ref.read(walkthroughProvider.notifier).onRecordOpened();
+    });
   }
 
   @override
@@ -323,6 +329,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       }
 
       _refreshAll();
+      ref.read(walkthroughProvider.notifier).onSaved();
 
       if (again && !_isEdit) {
         if (!mounted) return;
@@ -413,6 +420,10 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       FocusScope.of(context).unfocus();
     }
     setState(() => _expr = applyExprKey(_expr, key));
+    // 导览第 ② 步：金额一合法就把气泡挪到「保存」上（F7.25）
+    if (_result is ExprOk) {
+      ref.read(walkthroughProvider.notifier).onAmountReady();
+    }
   }
 
   // ── UI ────────────────────────────────────────────────────
@@ -471,6 +482,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
 
               Widget gridFor(String kind) {
                 final Widget grid = CategoryGrid(
+                  // 只在「当前显示的那一页」挂锚点：两页同时构建，用同一个 GlobalKey 会撞
+                  firstCellKey: kind == _type ? wtCategoryGridKey : null,
                   categories: categories,
                   kind: kind,
                   selectedId: _type == kind ? _categoryId : null,
@@ -480,6 +493,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                       _categoryId = c.id;
                       _type = c.kind;
                     });
+                    ref.read(walkthroughProvider.notifier).onCategoryPicked();
                   },
                   onCreateCategory: () => context.push('/categories'),
                 );
@@ -572,8 +586,10 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                   // 键盘吸底（原型里它就在屏幕下方）；系统输入法弹起时隐藏，改由细条兜底
                   if (!keyboardUp)
                     Padding(
+                      key: wtKeypadKey,
                       padding: const EdgeInsets.fromLTRB(16, 7, 16, 10),
                       child: ExprKeypad(
+                        saveKey: wtSaveKey,
                         onKey: _onKey,
                         onClear: () => setState(() => _expr = ''),
                         onSave: _save,

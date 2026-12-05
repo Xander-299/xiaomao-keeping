@@ -22,6 +22,7 @@ import 'package:yanxin/features/reports/application/reports_controller.dart';
 import 'package:yanxin/features/search/presentation/search_overlay.dart';
 import 'package:yanxin/features/shared/write_failure.dart';
 import 'package:yanxin/features/stats/application/stats_controller.dart';
+import 'package:yanxin/features/walkthrough/application/walkthrough_controller.dart';
 import 'package:yanxin/ui_kit/app_page_state.dart';
 
 import '../application/ledger_controller.dart';
@@ -121,6 +122,8 @@ class HomePage extends ConsumerWidget {
       showToonFeedback(context, kTxAlreadyGoneMessage);
       return;
     }
+    // 新手导览第 ③ 步：真删掉了才往前走（F7.25）
+    ref.read(walkthroughProvider.notifier).onDeleted();
     final String label = tx.note.isNotEmpty
         ? tx.note
         : '${centsToYuan(tx.amountCents, group: true)} 元';

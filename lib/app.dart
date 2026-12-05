@@ -32,7 +32,6 @@ import 'package:yanxin/features/import/presentation/import_page.dart';
 import 'package:yanxin/features/ledger/presentation/dashboard/dashboard_layout_page.dart';
 import 'package:yanxin/features/ledger/presentation/home_page.dart';
 import 'package:yanxin/features/nav/presentation/app_shell.dart';
-import 'package:yanxin/features/onboarding/presentation/onboarding_page.dart';
 import 'package:yanxin/features/profile/presentation/profile_page.dart';
 import 'package:yanxin/features/record/presentation/record_page.dart';
 import 'package:yanxin/features/recurring/presentation/recurring_detail_page.dart';
@@ -45,6 +44,8 @@ import 'package:yanxin/features/settings/presentation/look_and_feel_page.dart';
 import 'package:yanxin/features/settings/presentation/settings_page.dart';
 import 'package:yanxin/features/stats/presentation/stats_page.dart';
 import 'package:yanxin/features/sync/presentation/cloud_sync_page.dart';
+import 'package:yanxin/features/walkthrough/application/walkthrough_popup_depth.dart';
+import 'package:yanxin/features/walkthrough/presentation/walkthrough_host.dart';
 
 /// 应用根。
 ///
@@ -64,6 +65,7 @@ class YanxinApp extends ConsumerStatefulWidget {
 class _YanxinAppState extends ConsumerState<YanxinApp> {
   late final GoRouter _router = GoRouter(
     initialLocation: '/',
+    observers: <NavigatorObserver>[WalkthroughRouteObserver()],
     routes: <RouteBase>[
       StatefulShellRoute.indexedStack(
         builder: (BuildContext _, GoRouterState _, StatefulNavigationShell shell) =>
@@ -170,8 +172,6 @@ class _YanxinAppState extends ConsumerState<YanxinApp> {
         path: '/categories',
         builder: (_, _) => const CategoryManagePage(),
       ),
-      // 新手引导（F7.14）：首启由 AppShell 判定后 push；也可从「我的」随时重看
-      GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingPage()),
       // 自动记账（F7.15）：权限状态 / 去开启 / 最近一批撤销，入口在「我的」
       GoRoute(path: '/autobook', builder: (_, _) => const AutoBookPage()),
       // 设置（F7.17）：外观 = 浅色 / 深色 / 跟随系统
@@ -217,6 +217,9 @@ class _YanxinAppState extends ConsumerState<YanxinApp> {
       ),
       themeMode: mode.materialMode,
       routerConfig: _router,
+      // 新手导览（F7.25）：浮层挂在 Navigator 之上，跨路由都能盖住
+      builder: (BuildContext context, Widget? child) =>
+          WalkthroughHost(child: child ?? const SizedBox.shrink()),
     );
   }
 }

@@ -31,6 +31,7 @@ import 'package:yanxin/features/ledger/presentation/widgets/tx_group_list.dart';
 import 'package:yanxin/features/reports/application/reports_controller.dart';
 import 'package:yanxin/features/shared/write_failure.dart';
 import 'package:yanxin/features/stats/application/stats_controller.dart';
+import 'package:yanxin/features/walkthrough/application/walkthrough_controller.dart';
 
 import '../application/calendar_aggregate.dart';
 import '../application/calendar_controller.dart';
@@ -106,11 +107,15 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
               .value
         : null;
 
-    return MonthPager(
+    return KeyedSubtree(
+      key: wtMonthKey,
+      child: MonthPager(
       year: state.year,
       month: state.month,
-      onTurn: (int delta) =>
-          ref.read(calendarProvider.notifier).shiftMonth(delta),
+      onTurn: (int delta) {
+        ref.read(walkthroughProvider.notifier).onMonthChanged();
+        ref.read(calendarProvider.notifier).shiftMonth(delta);
+      },
       current: _MonthBlock(
         key: ValueKey<String>('${state.year}-${state.month}'),
         year: state.year,
@@ -124,11 +129,13 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
             ref.read(calendarProvider.notifier).selectDay(day),
         onLongPressDay: (DateTime day) {
           ref.read(calendarProvider.notifier).selectDay(day.day);
+          ref.read(walkthroughProvider.notifier).onDayLongPressed();
           context.push('/record?date=${day.millisecondsSinceEpoch}');
         },
       ),
       previous: _previewBlock(prev, prevAgg),
       next: hasNext ? _previewBlock(next, nextAgg) : null,
+      ),
     );
   }
 
