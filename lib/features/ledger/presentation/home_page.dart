@@ -192,6 +192,11 @@ class _Header extends StatelessWidget {
               ),
             ),
           ),
+          KeyedSubtree(
+            key: wtHeaderIconsKey,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
           ToonIconButton(
             icon: Icons.search_rounded,
             tooltip: '搜索',
@@ -214,6 +219,9 @@ class _Header extends StatelessWidget {
             tooltip: '统计',
             boxed: true,
             onPressed: () => context.push('/stats'),
+          ),
+              ],
+            ),
           ),
         ],
       ),

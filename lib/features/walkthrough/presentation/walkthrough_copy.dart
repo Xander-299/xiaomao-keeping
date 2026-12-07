@@ -47,8 +47,20 @@ import 'package:yanxin/features/walkthrough/application/walkthrough_state.dart';
         title: '月历左右滑',
         hint: '在月历上左右滑，翻上 / 下个月。滑一次试试。',
       );
+    case WalkthroughStep.extraIcons:
+      return (
+        title: '右上角这三个图标',
+        hint: '放大镜搜流水（分类 / 备注 / 金额都行）；'
+            '单据是报表，进去能切「明细 / 分类 / 账户」三档看同一批账；'
+            '柱状图是统计（分类占比 + 近 6 月趋势）。',
+      );
+    case WalkthroughStep.extraAssets:
+      return (
+        title: '资产页这两下',
+        hint: '右上角 + 加账户；点某一账户行就是编辑（改名 / 改余额 / 归档）。',
+      );
     case WalkthroughStep.done:
-      return (title: '学会了', hint: '这五件事你都已经做过一遍。');
+      return (title: '学会了', hint: '这几件事你都过了一遍，随时能在「我的 → 新手导览」重看。');
   }
 }
 

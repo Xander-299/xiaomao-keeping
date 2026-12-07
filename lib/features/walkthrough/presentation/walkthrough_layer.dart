@@ -133,6 +133,8 @@ class _WalkthroughLayerState extends ConsumerState<WalkthroughLayer> {
                 needsBack: measured == null,
                 onSkip: () => ref.read(walkthroughProvider.notifier).skipStep(),
                 onExit: () => ref.read(walkthroughProvider.notifier).exit(),
+                onExtraNext: () =>
+                    ref.read(walkthroughProvider.notifier).advanceExtra(),
               ),
             ),
           ],
@@ -202,6 +204,7 @@ class _Bubble extends StatelessWidget {
     required this.state,
     required this.onSkip,
     required this.onExit,
+    required this.onExtraNext,
     this.needsBack = false,
   });
 
@@ -212,10 +215,16 @@ class _Bubble extends StatelessWidget {
   final VoidCallback onSkip;
   final VoidCallback onExit;
 
+  /// 收尾两步的「知道了」。
+  final VoidCallback onExtraNext;
+
   @override
   Widget build(BuildContext context) {
     final ToonPalette p = context.toon;
     final ({String title, String hint}) copy = walkthroughCopy(state);
+    // 收尾两步是「只讲不做」：按钮叫「知道了」，也不报第几步
+    final bool extras = state.step == WalkthroughStep.extraIcons ||
+        state.step == WalkthroughStep.extraAssets;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
       decoration: BoxDecoration(
@@ -276,7 +285,7 @@ class _Bubble extends StatelessWidget {
           Row(
             children: <Widget>[
               Text(
-                '第 ${stepNumber(state.step)} / $kWalkthroughStepCount 步',
+                extras ? '最后几处' : '第 ${stepNumber(state.step)} / $kWalkthroughStepCount 步',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
@@ -287,14 +296,14 @@ class _Bubble extends StatelessWidget {
               ToonPress(
                 dx: 0,
                 dy: 0,
-                onTap: onSkip,
+                onTap: extras ? onExtraNext : onSkip,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
                     vertical: 4,
                   ),
                   child: Text(
-                    '跳过这步',
+                    extras ? '知道了' : '跳过这步',
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w800,
@@ -350,7 +359,7 @@ class _FinishCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '刚才那五件事你都自己做过一遍了。还有三处顺带记一下：',
+                    '这几件事你都过了一遍，随时能在「我的 → 新手导览」重看。',
                     style: TextStyle(
                       fontSize: 13,
                       height: 1.55,
@@ -358,44 +367,6 @@ class _FinishCard extends StatelessWidget {
                       color: p.ink2,
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  for (final WalkthroughCheatItem item
-                      in kWalkthroughCheatSheet) ...<Widget>[
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Icon(
-                          Icons.circle,
-                          size: 6,
-                          color: p.brandDeep,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text.rich(
-                            TextSpan(
-                              children: <TextSpan>[
-                                TextSpan(
-                                  text: '${item.title}：',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w900,
-                                    color: p.ink,
-                                  ),
-                                ),
-                                TextSpan(text: item.text),
-                              ],
-                            ),
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              height: 1.55,
-                              fontWeight: FontWeight.w600,
-                              color: p.ink2,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                  ],
                   const SizedBox(height: 8),
                   ToonButton(
                     label: '开始记账',

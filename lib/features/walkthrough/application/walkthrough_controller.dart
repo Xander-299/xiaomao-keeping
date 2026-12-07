@@ -26,6 +26,8 @@ final GlobalKey wtSaveKey = GlobalKey(debugLabel: 'wt.save');
 final GlobalKey wtFirstRowKey = GlobalKey(debugLabel: 'wt.firstRow');
 final GlobalKey wtDayCellKey = GlobalKey(debugLabel: 'wt.dayCell');
 final GlobalKey wtMonthKey = GlobalKey(debugLabel: 'wt.month');
+final GlobalKey wtHeaderIconsKey = GlobalKey(debugLabel: 'wt.headerIcons');
+final GlobalKey wtAssetsAddKey = GlobalKey(debugLabel: 'wt.assetsAdd');
 
 /// 当前步骤（+子阶段）要指的控件；没有目标时返回 null（导览层退化成居中气泡）。
 GlobalKey? walkthroughTargetKey(WalkthroughState s) {
@@ -47,6 +49,10 @@ GlobalKey? walkthroughTargetKey(WalkthroughState s) {
       return wtDayCellKey;
     case WalkthroughStep.calendarSwipe:
       return wtMonthKey;
+    case WalkthroughStep.extraIcons:
+      return wtHeaderIconsKey;
+    case WalkthroughStep.extraAssets:
+      return wtAssetsAddKey;
     case WalkthroughStep.done:
       return null;
   }
@@ -110,6 +116,10 @@ class WalkthroughController extends Notifier<WalkthroughState> {
       case WalkthroughStep.calendarLongPress:
         _go(WalkthroughStep.calendarSwipe);
       case WalkthroughStep.calendarSwipe:
+        state = state.copyWith(step: WalkthroughStep.extraIcons, pendingTab: 0);
+      case WalkthroughStep.extraIcons:
+        state = state.copyWith(step: WalkthroughStep.extraAssets, pendingTab: 2);
+      case WalkthroughStep.extraAssets:
         state = state.copyWith(step: WalkthroughStep.done);
       case WalkthroughStep.done:
         finish();
@@ -187,10 +197,30 @@ class WalkthroughController extends Notifier<WalkthroughState> {
     state = state.copyWith(pendingBack: false);
   }
 
-  /// 月历翻月了。
+  /// 月历翻月了 → 进收尾的两步「再看看」。
   void onMonthChanged() {
     if (!state.active || state.step != WalkthroughStep.calendarSwipe) return;
-    state = state.copyWith(step: WalkthroughStep.done);
+    state = state.copyWith(
+      step: WalkthroughStep.extraIcons,
+      phase: WalkthroughPhase.pickCategory,
+      pendingTab: 0,
+    );
+  }
+
+  /// 收尾两步是「只讲不做」：气泡上的「知道了」推进。
+  void advanceExtra() {
+    if (!state.active) return;
+    switch (state.step) {
+      case WalkthroughStep.extraIcons:
+        state = state.copyWith(
+          step: WalkthroughStep.extraAssets,
+          pendingTab: 2,
+        );
+      case WalkthroughStep.extraAssets:
+        state = state.copyWith(step: WalkthroughStep.done);
+      default:
+        return;
+    }
   }
 
   /// 壳消费掉「打开记一笔」请求。

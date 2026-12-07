@@ -55,6 +55,13 @@ void main() {
     expect(st().step, WalkthroughStep.calendarSwipe);
 
     ctl().onMonthChanged();
+    // 收尾两处「只讲不做」：首页图标 → 资产页 + → 收尾卡
+    expect(st().step, WalkthroughStep.extraIcons);
+    expect(st().pendingTab, 0);
+    ctl().advanceExtra();
+    expect(st().step, WalkthroughStep.extraAssets);
+    expect(st().pendingTab, 2);
+    ctl().advanceExtra();
     expect(st().step, WalkthroughStep.done);
   });
 
@@ -87,6 +94,10 @@ void main() {
     expect(st().pendingTab, 1);
 
     ctl().skipStep();
+    ctl().skipStep();
+    expect(st().step, WalkthroughStep.extraIcons);
+    ctl().skipStep();
+    expect(st().step, WalkthroughStep.extraAssets);
     ctl().skipStep();
     expect(st().step, WalkthroughStep.done);
 

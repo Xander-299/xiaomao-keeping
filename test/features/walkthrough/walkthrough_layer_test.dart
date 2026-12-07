@@ -114,11 +114,17 @@ void main() {
     c.read(walkthroughProvider.notifier).onDeleted();
     c.read(walkthroughProvider.notifier).onDayLongPressed();
     c.read(walkthroughProvider.notifier).onMonthChanged();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pumpAndSettle();
+    // 收尾两处：遮罩 + 气泡（和前面几步一个形式），讲完才出「学会了」
+    expect(find.text('右上角这三个图标'), findsOneWidget);
+    expect(find.text('知道了'), findsOneWidget);
+    await tester.tap(find.text('知道了'));
+    await tester.pumpAndSettle();
+    expect(find.text('资产页这两下'), findsOneWidget);
+    await tester.tap(find.text('知道了'));
+    await tester.pumpAndSettle();
 
     expect(find.text('学会了'), findsOneWidget);
     expect(find.text('开始记账'), findsOneWidget);
-    expect(find.textContaining('右上角三个图标'), findsOneWidget);
   });
 }

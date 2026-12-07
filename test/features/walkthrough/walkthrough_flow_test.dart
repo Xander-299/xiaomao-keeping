@@ -100,9 +100,18 @@ void main() {
     // 往右滑 = 上个月（当前月不能再往后翻）
     await tester.fling(find.byKey(wtMonthKey), const Offset(420, 0), 1200);
     await tester.pumpAndSettle();
-    expect(c.read(walkthroughProvider).step, WalkthroughStep.done);
+    expect(c.read(walkthroughProvider).step, WalkthroughStep.extraIcons);
 
-    // 收尾
+    // 收尾两处（遮罩 + 气泡，只讲不做）
+    expect(find.text('右上角这三个图标'), findsOneWidget);
+    await tester.tap(find.text('知道了'));
+    await tester.pumpAndSettle();
+    expect(c.read(walkthroughProvider).step, WalkthroughStep.extraAssets);
+    expect(find.text('资产页这两下'), findsOneWidget);
+    await tester.tap(find.text('知道了'));
+    await tester.pumpAndSettle();
+
+    expect(c.read(walkthroughProvider).step, WalkthroughStep.done);
     expect(find.text('学会了'), findsOneWidget);
     await tester.tap(find.text('开始记账'));
     await tester.pumpAndSettle();

@@ -22,7 +22,13 @@ enum WalkthroughStep {
   /// ⑤ 日历：月历左右滑 → 翻一个月。
   calendarSwipe,
 
-  /// 收尾：速查卡 + 「学会了」。
+  /// 尾①：首页右上角三个图标（搜索 / 报表 / 统计）——只讲、不用做。
+  extraIcons,
+
+  /// 尾②：资产页右上角 + 与「点账户行就是编辑」——只讲、不用做。
+  extraAssets,
+
+  /// 收尾：「学会了」。
   done,
 }
 
@@ -50,6 +56,8 @@ int stepNumber(WalkthroughStep s) {
     case WalkthroughStep.calendarLongPress:
       return 4;
     case WalkthroughStep.calendarSwipe:
+    case WalkthroughStep.extraIcons:
+    case WalkthroughStep.extraAssets:
       return 5;
     case WalkthroughStep.done:
       return 5;
