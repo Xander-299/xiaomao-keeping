@@ -157,9 +157,14 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
     // 导览要求切 tab（第 ③ 步删完 → 去日历；第 ④ 步 → 长按格子）：壳是导航的持有者
     ref.listen<WalkthroughState>(walkthroughProvider, (_, WalkthroughState s) {
       final int? tab = s.pendingTab;
-      if (tab == null) return;
-      shell.goBranch(tab, initialLocation: true);
-      ref.read(walkthroughProvider.notifier).clearTabRequest();
+      if (tab != null) {
+        shell.goBranch(tab, initialLocation: true);
+        ref.read(walkthroughProvider.notifier).clearTabRequest();
+      }
+      if (s.pendingOpenRecord) {
+        ref.read(walkthroughProvider.notifier).clearOpenRecordRequest();
+        context.push('/record');
+      }
     });
 
     final WalkthroughState wt = ref.watch(walkthroughProvider);

@@ -94,7 +94,11 @@ class WalkthroughController extends Notifier<WalkthroughState> {
     switch (state.step) {
       case WalkthroughStep.recordEntry:
         // 跳过的意思是「不点它了」，但仍要把用户带到记一笔页，否则后面几步没有落点。
-        _go(WalkthroughStep.recordPage);
+        state = state.copyWith(
+          step: WalkthroughStep.recordPage,
+          phase: WalkthroughPhase.pickCategory,
+          pendingOpenRecord: true,
+        );
       case WalkthroughStep.recordPage:
         _go(WalkthroughStep.swipeDelete);
       case WalkthroughStep.swipeDelete:
@@ -187,6 +191,12 @@ class WalkthroughController extends Notifier<WalkthroughState> {
   void onMonthChanged() {
     if (!state.active || state.step != WalkthroughStep.calendarSwipe) return;
     state = state.copyWith(step: WalkthroughStep.done);
+  }
+
+  /// 壳消费掉「打开记一笔」请求。
+  void clearOpenRecordRequest() {
+    if (!state.pendingOpenRecord) return;
+    state = state.copyWith(pendingOpenRecord: false);
   }
 
   /// 壳消费掉切 tab 请求。

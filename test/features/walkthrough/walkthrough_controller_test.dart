@@ -74,6 +74,10 @@ void main() {
     ctl().start();
     ctl().skipStep();
     expect(st().step, WalkthroughStep.recordPage);
+    // 第 ① 步被跳过时，得让壳把用户带到记一笔页（否则第 ② 步无处可做）
+    expect(st().pendingOpenRecord, isTrue);
+    ctl().clearOpenRecordRequest();
+    expect(st().pendingOpenRecord, isFalse);
 
     ctl().skipStep();
     expect(st().step, WalkthroughStep.swipeDelete);

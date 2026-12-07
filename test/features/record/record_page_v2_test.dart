@@ -190,6 +190,30 @@ void main() {
     expect((c2 - c1) - (c3 - c2), closeTo(0, 2));
   });
 
+  testWidgets('输入法弹出不会重挂备注框（真机：键盘弹一下就回去）',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+
+    await pumpPage(tester);
+    final Element before = tester.element(find.byType(TextField).first);
+
+    // 模拟备注聚焦：输入法占掉底部 300dp
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300 * 2.625);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+
+    final Element after = tester.element(find.byType(TextField).first);
+    expect(
+      identical(before, after),
+      isTrue,
+      reason: '布局在输入法弹出时切了分支 → TextField 被重建 → 焦点丢失 → 键盘弹回',
+    );
+    // 输入法态：自绘键盘让位给细保存条
+    expect(find.text('再记'), findsWidgets);
+  });
+
   testWidgets('宫格只有一页时，左右滑动切换支出 / 收入', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;

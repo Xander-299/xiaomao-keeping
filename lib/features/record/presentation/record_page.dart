@@ -458,7 +458,13 @@ class _RecordPageState extends ConsumerState<RecordPage> {
             builder: (BuildContext ctx, BoxConstraints c) {
               // 高屏：宫格吃掉剩余高度（按高度 2~4 行），备注直接贴 chip 行上方 16dp；
               // 矮屏：退回「顶部可滚 + 底部常驻」，宫格固定 2 行。
-              final bool fill = c.maxHeight >= _kFillMinHeight;
+              //
+              // ⚠️ 判据要**加上输入法占掉的高度**：备注一聚焦，Scaffold 会把 body 压矮，
+              // 若拿压矮后的高度重算就会从「撑满」翻到「滚动」——整棵顶部子树重建，
+              // TextField 被销毁 → 焦点丢失 → 键盘自己弹回去 → 高度恢复 → 又翻回来，
+              // 用户看到的就是「点备注，键盘闪一下就没」。真机走查抓到（2026-12-07）。
+              final double imeBottom = MediaQuery.viewInsetsOf(context).bottom;
+              final bool fill = (c.maxHeight + imeBottom) >= _kFillMinHeight;
 
               // 支出 / 收入 切换：按钮 + 横向滑动（宫格那一页本身就是 PageView 的一页）
               void applyType(String type, {bool animate = false}) {
