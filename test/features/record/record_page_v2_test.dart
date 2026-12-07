@@ -210,8 +210,8 @@ void main() {
       isTrue,
       reason: '布局在输入法弹出时切了分支 → TextField 被重建 → 焦点丢失 → 键盘弹回',
     );
-    // 输入法态：自绘键盘让位给细保存条
-    expect(find.text('再记'), findsWidgets);
+    // 输入法态：自绘键盘（含保存/再记）整体让位，不再补细条
+    expect(find.text('再记'), findsNothing);
   });
 
   testWidgets('宫格只有一页时，左右滑动切换支出 / 收入', (WidgetTester tester) async {

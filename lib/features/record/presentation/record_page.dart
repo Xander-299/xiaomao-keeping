@@ -532,7 +532,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
 
               final Widget top = fill
                   ? Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      // 输入法弹起时备注框是最后一个元素：留 2dp，别和键盘黏成一整块
+                      padding: EdgeInsets.fromLTRB(16, 8, 16, keyboardUp ? 2 : 0),
                       child: Column(
                         children: <Widget>[
                           seg,
@@ -613,39 +614,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                         saveEnabled: _canSave,
                       ),
                     ),
-                  // 系统输入法（备注）弹起时键盘被顶掉，用细条兜底
-                  if (keyboardUp)
-                    Container(
-                      decoration: BoxDecoration(
-                        color: p.paper,
-                        border: Border(
-                          top: BorderSide(color: p.ink, width: Tok.bw),
-                        ),
-                      ),
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                      child: Row(
-                        children: <Widget>[
-                          if (!_isEdit) ...<Widget>[
-                            Expanded(
-                              child: ToonButton(
-                                label: '再记',
-                                kind: ToonButtonKind.tonal,
-                                onPressed: _canSave
-                                    ? () => _save(again: true)
-                                    : null,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                          ],
-                          Expanded(
-                            child: ToonButton(
-                              label: _isEdit ? '保存修改' : '保存',
-                              onPressed: _canSave ? _save : null,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                  // 系统输入法弹起时不再补细保存条（2026-12-07 用户裁定）：
+                  // 输入法开着时先收起键盘，再点键盘上的「保存」。
+                  // 与 SPEC-F7.9 的「保存常驻」在此页的替代口径一并作废 —— 见 F7.24 §7。
                 ],
               );
             },
