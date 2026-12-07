@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:yanxin/core/theme/tokens.dart';
 import 'package:yanxin/core/theme/toon.dart';
 import 'package:yanxin/core/utils/money.dart';
+import 'package:yanxin/features/walkthrough/application/walkthrough_controller.dart';
 import 'package:yanxin/ui_kit/app_page_state.dart';
 
 import '../application/account_meta.dart';
@@ -30,10 +31,13 @@ class AssetsPage extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('资产'),
         actions: <Widget>[
-          ToonIconButton(
-            icon: Icons.add,
-            tooltip: '新增账户',
-            onPressed: () => showAccountFormSheet(context, ref),
+          KeyedSubtree(
+            key: wtAssetsAddKey,
+            child: ToonIconButton(
+              icon: Icons.add,
+              tooltip: '新增账户',
+              onPressed: () => showAccountFormSheet(context, ref),
+            ),
           ),
           const SizedBox(width: 12),
         ],

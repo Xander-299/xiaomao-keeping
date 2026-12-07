@@ -22,6 +22,7 @@ class CategoryGrid extends StatefulWidget {
     required this.selectedId,
     required this.onSelected,
     required this.onCreateCategory,
+    this.firstCellKey,
   });
 
   /// 全量分类（含收入 / 归档），过滤在本组件内完成。
@@ -32,6 +33,9 @@ class CategoryGrid extends StatefulWidget {
 
   /// 空态「去添加」。
   final VoidCallback onCreateCategory;
+
+  /// 第一个格子（首页第一个分类）的锚点 —— 新手导览第 ② 步要点亮「餐饮」。
+  final Key? firstCellKey;
 
   @override
   State<CategoryGrid> createState() => _CategoryGridState();
@@ -73,30 +77,35 @@ class _CategoryGridState extends State<CategoryGrid> {
 
         // 宫格 = 一个**滚动面板**：格子尺寸恒定（行高 80），顶部对齐；
         // 横向手势留给外层「支出 / 收入」翻页，竖向不够就滚，分类再多也装得下。
+        Widget cellOf(Category cat) => _Cell(
+          category: cat,
+          label: selectedChildOfParent == cat.id ? selected!.name : cat.name,
+          selected:
+              cat.id == widget.selectedId || selectedChildOfParent == cat.id,
+          hasChildren: _childrenOf(cat.id).isNotEmpty,
+          onTap: () => _tap(cat),
+        );
+
         final Widget content = SingleChildScrollView(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.start,
             children: <Widget>[
-              for (final List<Category> row in rows)
+              for (int r = 0; r < rows.length; r++)
                 SizedBox(
                   height: _kCellHeight,
                   child: Row(
                     children: <Widget>[
-                      for (final Category cat in row)
+                      for (int c = 0; c < rows[r].length; c++)
                         Expanded(
-                          child: _Cell(
-                            category: cat,
-                            label: selectedChildOfParent == cat.id
-                                ? selected!.name
-                                : cat.name,
-                            selected:
-                                cat.id == widget.selectedId ||
-                                selectedChildOfParent == cat.id,
-                            hasChildren: _childrenOf(cat.id).isNotEmpty,
-                            onTap: () => _tap(cat),
-                          ),
+                          // 第一个格子给新手导览点亮（第 ② 步「先选分类」）
+                          child: (r == 0 && c == 0 && widget.firstCellKey != null)
+                              ? KeyedSubtree(
+                                  key: widget.firstCellKey,
+                                  child: cellOf(rows[r][c]),
+                                )
+                              : cellOf(rows[r][c]),
                         ),
-                      for (int i = row.length; i < columns; i++)
+                      for (int i = rows[r].length; i < columns; i++)
                         const Expanded(child: SizedBox.shrink()),
                     ],
                   ),

@@ -9,6 +9,7 @@ import 'package:yanxin/core/theme/toon.dart';
 import 'package:yanxin/features/ledger/application/ledger_controller.dart';
 import 'package:yanxin/features/ledger/presentation/widgets/tx_group_list.dart';
 import 'package:yanxin/features/reports/application/reports_controller.dart';
+import 'package:yanxin/features/walkthrough/application/walkthrough_controller.dart';
 
 import '../dashboard_module.dart';
 import '../dashboard_param.dart';
@@ -83,6 +84,7 @@ class TxListModule extends DashboardModule {
       else
         SliverToBoxAdapter(
           child: TxGroupList(
+            firstRowKey: wtFirstRowKey,
             items: items,
             categoryNameOf: deps.categoryNameOf,
             shrinkWrap: true,

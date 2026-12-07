@@ -10,6 +10,7 @@ import 'package:yanxin/core/theme/palette.dart';
 import 'package:yanxin/core/theme/tokens.dart';
 import 'package:yanxin/core/utils/date.dart';
 import 'package:yanxin/features/calendar/application/calendar_aggregate.dart';
+import 'package:yanxin/features/walkthrough/application/walkthrough_controller.dart';
 
 /// 月历网格。
 class MonthGrid extends StatelessWidget {
@@ -134,7 +135,7 @@ class MonthGrid extends StatelessWidget {
         ? p.greenTint
         : null;
 
-    return InkWell(
+    final Widget cell = InkWell(
       onTap: inMonth && !disabled ? () => onSelectDay(date.day) : null,
       // 长按只对「在当月且可选」的格子生效（跨月补格 / 未来格与点击同口径）
       onLongPress: inMonth && !disabled && onLongPressDay != null
@@ -193,6 +194,11 @@ class MonthGrid extends StatelessWidget {
         ),
       ),
     );
+
+    // 新手导览（F7.25）第 ④ 步要点亮「今天」这一格
+    return isToday && inMonth
+        ? KeyedSubtree(key: wtDayCellKey, child: cell)
+        : cell;
   }
 
   /// 日期数字：今天用品牌深色 + 900 字重（原型 `.day.today .dnum`）。

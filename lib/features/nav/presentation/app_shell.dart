@@ -13,10 +13,12 @@ import 'package:yanxin/data/providers/book_providers.dart';
 import 'package:yanxin/features/autobook/application/auto_book_controller.dart';
 import 'package:yanxin/features/autobook/application/auto_book_keep_alive.dart';
 import 'package:yanxin/features/ledger/presentation/widgets/book_drawer.dart';
-import 'package:yanxin/features/onboarding/application/onboarding_prompt.dart';
 import 'package:yanxin/features/recurring/application/recurring_providers.dart';
 import 'package:yanxin/features/recurring/application/recurring_scheduler.dart';
 import 'package:yanxin/features/sync/application/sync_trigger.dart';
+import 'package:yanxin/features/walkthrough/application/walkthrough_controller.dart';
+import 'package:yanxin/features/walkthrough/application/walkthrough_state.dart';
+import 'package:yanxin/features/walkthrough/presentation/walkthrough_banner.dart';
 
 /// 导航壳：持有抽屉（账本列表）+ 底栏。
 ///
@@ -70,7 +72,7 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
   }
 
   Future<void> _onFirstFrame() async {
-    await _maybeShowOnboarding();
+    await _maybeOfferWalkthrough();
     await _ensureKeepAlive();
     await _drainAutoBook();
     await _recurring('冷启动');
@@ -141,26 +143,42 @@ class _AppShellState extends ConsumerState<AppShell> with WidgetsBindingObserver
     }
   }
 
-  Future<void> _maybeShowOnboarding() async {
+  /// F7.25：首启不再推开全屏图文页，只在首页底部亮一条「要不要导览」的浮条。
+  Future<void> _maybeOfferWalkthrough() async {
     if (_checkedOnboarding || !mounted) return;
     _checkedOnboarding = true;
-    final bool shouldShow;
-    try {
-      shouldShow = await ref.read(onboardingPromptProvider.future);
-    } catch (_) {
-      // 读库失败不阻断冷启动（引导是锦上添花）
-      return;
-    }
-    if (!shouldShow || !mounted) return;
-    unawaited(context.push('/onboarding'));
+    await ref.read(walkthroughProvider.notifier).offerOnFirstLaunch();
   }
 
   @override
   Widget build(BuildContext context) {
     final StatefulNavigationShell shell = widget.navigationShell;
+
+    // 导览要求切 tab（第 ③ 步删完 → 去日历；第 ④ 步 → 长按格子）：壳是导航的持有者
+    ref.listen<WalkthroughState>(walkthroughProvider, (_, WalkthroughState s) {
+      final int? tab = s.pendingTab;
+      if (tab != null) {
+        shell.goBranch(tab, initialLocation: true);
+        ref.read(walkthroughProvider.notifier).clearTabRequest();
+      }
+      if (s.pendingOpenRecord) {
+        ref.read(walkthroughProvider.notifier).clearOpenRecordRequest();
+        context.push('/record');
+      }
+    });
+
+    final WalkthroughState wt = ref.watch(walkthroughProvider);
+    // 首启浮条只在首页出现（在日历/资产页弹「要不要导览」会很怪）
+    final bool showBanner = wt.bannerVisible && !wt.active && shell.currentIndex == 0;
+
     return Scaffold(
       drawer: const BookDrawer(),
-      body: shell,
+      body: Column(
+        children: <Widget>[
+          Expanded(child: shell),
+          if (showBanner) const WalkthroughBanner(),
+        ],
+      ),
       bottomNavigationBar: _BottomNav(
         currentIndex: shell.currentIndex,
         onTap: (int slot) {
@@ -306,22 +324,26 @@ class _CenterAddButton extends StatelessWidget {
     return Center(
       child: Tooltip(
         message: '记一笔',
-        child: ToonPress(
-          onTap: onTap,
-          child: Transform.rotate(
-            angle: -4 * 3.1415926535 / 180,
-            child: Container(
-              width: 54,
-              height: 48,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: p.brand,
-                borderRadius: BorderRadius.circular(17),
-                // 同上：brand 底 → 描边跟着底色走
-                border: p.inkBorder(on: p.brand),
-                boxShadow: p.hard(d: 4),
+        // 导览第 ① 步的锚点（F7.25）：浮层靠这个 key 量出真实位置
+        child: KeyedSubtree(
+          key: wtRecordFabKey,
+          child: ToonPress(
+            onTap: onTap,
+            child: Transform.rotate(
+              angle: -4 * 3.1415926535 / 180,
+              child: Container(
+                width: 54,
+                height: 48,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: p.brand,
+                  borderRadius: BorderRadius.circular(17),
+                  // 同上：brand 底 → 描边跟着底色走
+                  border: p.inkBorder(on: p.brand),
+                  boxShadow: p.hard(d: 4),
+                ),
+                child: Icon(Icons.add, size: 27, color: p.onBrand),
               ),
-              child: Icon(Icons.add, size: 27, color: p.onBrand),
             ),
           ),
         ),

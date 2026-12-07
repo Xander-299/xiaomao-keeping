@@ -35,6 +35,7 @@ import 'package:yanxin/features/recurring/application/recurrence_rule.dart';
 import 'package:yanxin/features/recurring/application/recurring_providers.dart';
 import 'package:yanxin/features/shared/write_failure.dart';
 import 'package:yanxin/features/stats/application/stats_controller.dart';
+import 'package:yanxin/features/walkthrough/application/walkthrough_controller.dart';
 
 import '../application/amount_expression.dart';
 import 'widgets/account_picker_sheet.dart';
@@ -87,6 +88,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   /// 支出 / 收入 的横向翻页（第 0 页支出、第 1 页收入）。
   final PageController _typePages = PageController();
 
+  /// 导览 notifier（`dispose()` 里不能再 `ref.read`，所以在 `initState` 取好）。
+  WalkthroughController? _walkthrough;
+
   /// 「已记 ¥X」的页内提示（不用 SnackBar：它会盖住键盘底排，正好挡住再记键）。
   String? _lastSaved;
   Timer? _lastSavedTimer;
@@ -97,13 +101,25 @@ class _RecordPageState extends ConsumerState<RecordPage> {
   @override
   void initState() {
     super.initState();
+    _walkthrough = ref.read(walkthroughProvider.notifier);
     _occurredAtMs =
         widget.occurredAtMs ?? DateTime.now().millisecondsSinceEpoch;
     if (_isEdit) unawaited(_loadTx());
+    // 导览第 ① 步靠这个事件前进（F7.25）：在首帧后再报，避免 setState during build
+    WidgetsBinding.instance.addPostFrameCallback((Duration _) {
+      if (!mounted) return;
+      ref.read(walkthroughProvider.notifier).onRecordOpened();
+    });
   }
 
   @override
   void dispose() {
+    // 导览第 ④ 步：从日历长按进来、看完返回 → 通知导览「回到目标页了」
+    try {
+      _walkthrough?.onPageReturned();
+    } catch (_) {
+      // 导览是锦上添花：任何异常都不该影响退出记账页
+    }
     _lastSavedTimer?.cancel();
     _typePages.dispose();
     _noteController.dispose();
@@ -323,6 +339,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       }
 
       _refreshAll();
+      ref.read(walkthroughProvider.notifier).onSaved();
 
       if (again && !_isEdit) {
         if (!mounted) return;
@@ -413,6 +430,10 @@ class _RecordPageState extends ConsumerState<RecordPage> {
       FocusScope.of(context).unfocus();
     }
     setState(() => _expr = applyExprKey(_expr, key));
+    // 导览第 ② 步：金额一合法就把气泡挪到「保存」上（F7.25）
+    if (_result is ExprOk) {
+      ref.read(walkthroughProvider.notifier).onAmountReady();
+    }
   }
 
   // ── UI ────────────────────────────────────────────────────
@@ -437,7 +458,13 @@ class _RecordPageState extends ConsumerState<RecordPage> {
             builder: (BuildContext ctx, BoxConstraints c) {
               // 高屏：宫格吃掉剩余高度（按高度 2~4 行），备注直接贴 chip 行上方 16dp；
               // 矮屏：退回「顶部可滚 + 底部常驻」，宫格固定 2 行。
-              final bool fill = c.maxHeight >= _kFillMinHeight;
+              //
+              // ⚠️ 判据要**加上输入法占掉的高度**：备注一聚焦，Scaffold 会把 body 压矮，
+              // 若拿压矮后的高度重算就会从「撑满」翻到「滚动」——整棵顶部子树重建，
+              // TextField 被销毁 → 焦点丢失 → 键盘自己弹回去 → 高度恢复 → 又翻回来，
+              // 用户看到的就是「点备注，键盘闪一下就没」。真机走查抓到（2026-12-07）。
+              final double imeBottom = MediaQuery.viewInsetsOf(context).bottom;
+              final bool fill = (c.maxHeight + imeBottom) >= _kFillMinHeight;
 
               // 支出 / 收入 切换：按钮 + 横向滑动（宫格那一页本身就是 PageView 的一页）
               void applyType(String type, {bool animate = false}) {
@@ -471,6 +498,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
 
               Widget gridFor(String kind) {
                 final Widget grid = CategoryGrid(
+                  // 只在「当前显示的那一页」挂锚点：两页同时构建，用同一个 GlobalKey 会撞
+                  firstCellKey: kind == _type ? wtCategoryGridKey : null,
                   categories: categories,
                   kind: kind,
                   selectedId: _type == kind ? _categoryId : null,
@@ -480,6 +509,7 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                       _categoryId = c.id;
                       _type = c.kind;
                     });
+                    ref.read(walkthroughProvider.notifier).onCategoryPicked();
                   },
                   onCreateCategory: () => context.push('/categories'),
                 );
@@ -502,7 +532,8 @@ class _RecordPageState extends ConsumerState<RecordPage> {
 
               final Widget top = fill
                   ? Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      // 输入法弹起时备注框是最后一个元素：留 2dp，别和键盘黏成一整块
+                      padding: EdgeInsets.fromLTRB(16, 8, 16, keyboardUp ? 2 : 0),
                       child: Column(
                         children: <Widget>[
                           seg,
@@ -572,8 +603,10 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                   // 键盘吸底（原型里它就在屏幕下方）；系统输入法弹起时隐藏，改由细条兜底
                   if (!keyboardUp)
                     Padding(
+                      key: wtKeypadKey,
                       padding: const EdgeInsets.fromLTRB(16, 7, 16, 10),
                       child: ExprKeypad(
+                        saveKey: wtSaveKey,
                         onKey: _onKey,
                         onClear: () => setState(() => _expr = ''),
                         onSave: _save,
@@ -581,39 +614,9 @@ class _RecordPageState extends ConsumerState<RecordPage> {
                         saveEnabled: _canSave,
                       ),
                     ),
-                  // 系统输入法（备注）弹起时键盘被顶掉，用细条兜底
-                  if (keyboardUp)
-                    Container(
-                      decoration: BoxDecoration(
-                        color: p.paper,
-                        border: Border(
-                          top: BorderSide(color: p.ink, width: Tok.bw),
-                        ),
-                      ),
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                      child: Row(
-                        children: <Widget>[
-                          if (!_isEdit) ...<Widget>[
-                            Expanded(
-                              child: ToonButton(
-                                label: '再记',
-                                kind: ToonButtonKind.tonal,
-                                onPressed: _canSave
-                                    ? () => _save(again: true)
-                                    : null,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                          ],
-                          Expanded(
-                            child: ToonButton(
-                              label: _isEdit ? '保存修改' : '保存',
-                              onPressed: _canSave ? _save : null,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                  // 系统输入法弹起时不再补细保存条（2026-12-07 用户裁定）：
+                  // 输入法开着时先收起键盘，再点键盘上的「保存」。
+                  // 与 SPEC-F7.9 的「保存常驻」在此页的替代口径一并作废 —— 见 F7.24 §7。
                 ],
               );
             },
@@ -649,7 +652,7 @@ class _Chip extends StatelessWidget {
         // 原型 chip 高 40（我先前是 32，和 56 高的金额框并排时上下空太多）
         constraints: const BoxConstraints(minHeight: 40),
         alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
         decoration: BoxDecoration(
           color: active ? p.brandTint : p.paper,
           borderRadius: BorderRadius.circular(999),
@@ -661,7 +664,7 @@ class _Chip extends StatelessWidget {
           textAlign: TextAlign.center,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 12,
+            fontSize: 11.5,
             fontWeight: FontWeight.w700,
             color: active ? p.brandInk : p.ink2,
           ),

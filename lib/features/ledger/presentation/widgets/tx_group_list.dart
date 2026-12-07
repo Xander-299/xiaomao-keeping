@@ -71,6 +71,7 @@ class TxGroupList extends StatefulWidget {
     required this.onDelete,
     this.shrinkWrap = false,
     this.highlightQuery,
+    this.firstRowKey,
   });
 
   final List<TxRow> items;
@@ -84,6 +85,9 @@ class TxGroupList extends StatefulWidget {
 
   /// 非空 → 命中子串高亮（搜索浮层用）。
   final String? highlightQuery;
+
+  /// 第一行的锚点（新手导览 F7.25 第 ③ 步要点亮它）。
+  final Key? firstRowKey;
 
   @override
   State<TxGroupList> createState() => _TxGroupListState();
@@ -130,7 +134,9 @@ class _TxGroupListState extends State<TxGroupList> {
                       children: <Widget>[
                         if (i > 0) const ToonDashedLine(),
                         SwipeActionRow(
-                          key: ValueKey<String>('swipe-${group.items[i].id}'),
+                          key: (index == 0 && i == 0 && widget.firstRowKey != null)
+                              ? widget.firstRowKey
+                              : ValueKey<String>('swipe-${group.items[i].id}'),
                           rowId: group.items[i].id,
                           openRow: _openRow,
                           onAction: () => widget.onDelete(group.items[i]),

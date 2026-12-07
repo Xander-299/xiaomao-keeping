@@ -57,18 +57,23 @@ void main() {
     expect(tester.widget<ToonPress>(recordKey('再记')).onTap, isNotNull);
   });
 
-  testWidgets('系统输入法弹起时出现细保存条（保存可达）', (WidgetTester tester) async {
+  testWidgets('系统输入法弹起时不补细保存条；收键盘后保存键回来',
+      (WidgetTester tester) async {
     await _pumpRecordPage(tester);
-
-    expect(find.widgetWithText(ToonButton, '保存'), findsNothing);
 
     tester.view.viewInsets = const FakeViewPadding(bottom: 320);
     addTearDown(tester.view.reset);
     await tester.pumpAndSettle();
 
-    // 细条里的保存按钮（ToonButton）出现，键盘里的保存键仍在
-    expect(find.widgetWithText(ToonButton, '保存'), findsOneWidget);
-    // 系统键盘顶掉自绘键盘：键盘收起，细条接管保存/再记
+    // 2026-12-07 用户裁定：输入法态不再挂「再记 / 保存」细条
+    expect(find.widgetWithText(ToonButton, '保存'), findsNothing);
+    expect(find.widgetWithText(ToonButton, '再记'), findsNothing);
+    // 自绘键盘让位给输入法
     expect(find.widgetWithText(ToonPress, '保存'), findsNothing);
+
+    // 收起输入法 → 键盘回来，保存键还在
+    tester.view.viewInsets = const FakeViewPadding(bottom: 0);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ToonPress, '保存'), findsOneWidget);
   });
 }
