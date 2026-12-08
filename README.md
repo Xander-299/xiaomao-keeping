@@ -61,20 +61,20 @@
 
 | 版本 | 适用设备 | 大小 | 下载 |
 |---|---|---|---|
-| **arm64-v8a**（推荐） | 主流安卓手机（绝大多数） | 40.4 MB | [下载][apk-arm64] |
-| **armeabi-v7a** | 32 位 ARM 老机型 | 35.2 MB | [下载][apk-armv7] |
-| **x86_64** | 模拟器 / Intel 设备 | 42.1 MB | [下载][apk-x64] |
+| **arm64-v8a**（推荐） | 主流安卓手机（绝大多数） | 40.5 MB | [下载][apk-arm64] |
+| **armeabi-v7a** | 32 位 ARM 老机型 | 35.3 MB | [下载][apk-armv7] |
+| **x86_64** | 模拟器 / Intel 设备 | 42.2 MB | [下载][apk-x64] |
 
-- 版本 **0.8.25**（记一笔布局收敛：备注与按钮间距 150dp+ → 7dp；金额框回到「日期｜账户｜重复」行右侧；三枚 chip 等宽；日期写「月-日」；**左右滑动切换支出/收入**；分类区改滚动面板；三包同版本、同一把正式签名 `CN=yanxin`）
+- 版本 **0.8.26**（**新手引导改版**：7 页图文下线，换成在真实页面上带着走五步、做对才继续；老用户升级不弹，可「我的 → 新手导览」重跑。另修记一笔页输入法弹起时键盘弹跳；三包同版本、同一把正式签名 `CN=yanxin`）
   · 最低 **Android 7.0** · 全部包见 [Releases][releases]
 - 按手机架构选一个即可：不确定就选 **arm64-v8a**（近五年的手机都是它）
-- 装好后首次会弹 7 页新手引导；卸载即删除本机数据（开了云同步的话，云端副本可在「我的 → 云同步」注销），想留档请先「我的 → 数据导出」
+- 装好后首次可选「用 1 分钟带你转一圈」，在真实页面上练五步（记一笔 / 删一笔 / 长按日历 / 翻月），随时可跳过；卸载即删除本机数据（开了云同步的话，云端副本可在「我的 → 云同步」注销），想留档请先「我的 → 数据导出」
 
 > ⚠️ 未上架任何应用商店。系统提示「未知来源」时，允许**当前这个文件管理器**安装即可。
 
-[apk-arm64]: https://github.com/Xander-299/xiaomao-keeping/releases/download/v0.8.25/yanxin-v0.8.25-arm64-v8a-release.apk
-[apk-armv7]: https://github.com/Xander-299/xiaomao-keeping/releases/download/v0.8.25/yanxin-v0.8.25-armeabi-v7a-release.apk
-[apk-x64]: https://github.com/Xander-299/xiaomao-keeping/releases/download/v0.8.25/yanxin-v0.8.25-x86_64-release.apk
+[apk-arm64]: https://github.com/Xander-299/xiaomao-keeping/releases/download/v0.8.26/yanxin-v0.8.26-arm64-v8a-release.apk
+[apk-armv7]: https://github.com/Xander-299/xiaomao-keeping/releases/download/v0.8.26/yanxin-v0.8.26-armeabi-v7a-release.apk
+[apk-x64]: https://github.com/Xander-299/xiaomao-keeping/releases/download/v0.8.26/yanxin-v0.8.26-x86_64-release.apk
 [releases]: https://github.com/Xander-299/xiaomao-keeping/releases
 
 ---
@@ -261,7 +261,7 @@ flutter build apk --release --target-platform android-arm,android-arm64,android-
 |---|---|
 | 代码量 | Dart **210 个源文件 / 49,767 行**（含 `part`）· Kotlin **16 个文件 / 2,848 行** |
 | 测试 | **117 个测试文件** · 实际展开 **1127 例**（CI 实跑 **1127 passed / 6 skipped**） |
-| 迭代 | **480+ 次提交** · **42 个版本 tag**（`v0.7.1` – `v0.7.17`、`v0.8.1` – `v0.8.25`） |
+| 迭代 | **480+ 次提交** · **43 个版本 tag**（`v0.7.1` – `v0.7.17`、`v0.8.1` – `v0.8.26`） |
 | 验证环境 | MuMu 模拟器 + **Redmi K50 真机**（Android 14 / HyperOS，adb 全包走查）|
 | 性能基线 | 冷启动 **613.8 ms** · 热启动 **82.4 ms** · 常驻 **43.3 MB** · release APK（arm64）**40.4 MB** |
 
