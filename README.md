@@ -11,13 +11,13 @@
 [![Offline](https://img.shields.io/badge/%E6%95%B0%E6%8D%AE-100%25%20%E6%9C%AC%E5%9C%B0-FFB627)](#-数据边界)
 [![Tests](https://img.shields.io/badge/tests-1127%20passed%20%C2%B7%206%20skipped-2FC98A)](#-质量门禁)
 
-[**🌐 网页版介绍**](https://xander-299.github.io/xiaomao-keeping/) ·
+[**🌐 网页版介绍**](https://xiaomao2.ccwu.cc/) ·
 [**⬇ 下载 APK**](https://github.com/Xander-299/xiaomao-keeping/releases/latest) ·
 [**🚀 从源码构建**](#-从源码构建) ·
 [**📖 文档索引**](#-文档索引)
 
-<!-- 网页版 = docs/index.html（单文件、零外部依赖）。首次使用需在 Settings → Pages
-     把 Source 设为「Deploy from a branch」→ master /docs。 -->
+<!-- 网页版 = site/（Vite 多页：产品 / 工程 / 关于），产物部署在 https://xiaomao2.ccwu.cc/。
+     GitHub Pages 已于 2026-12 关闭；旧单文件页归档在 docs/site-v1/index.html。 -->
 
 </div>
 
@@ -308,7 +308,7 @@ flutter build apk --release --target-platform android-arm,android-arm64,android-
 |---|---|
 | [`README.md`](README.md) | 本文件：功能地图 / 项目结构 / 技术选型 / 数据边界 |
 | [Releases](https://github.com/Xander-299/xiaomao-keeping/releases) | **每个版本的 APK 与更新说明**（`docs/release-notes-vX.md` 随发布归档） |
-| [`docs/index.html`](docs/index.html) | 项目落地页（GitHub Pages 同源） |
+| [`site/`](site/index.html) | 项目落地页（Vite 多页：产品 / 工程 / 关于；自托管 `xiaomao2.ccwu.cc`） |
 | [`tool/README.md`](tool/README.md) | `tool/` 下每个脚本的用途与适用条件 |
 | [`scripts/performance/`](scripts/performance/) | 性能基准脚本 |
 | [`server/`](server/README.md) | 云同步服务端源码（**已接入 App，可自托管**） |
