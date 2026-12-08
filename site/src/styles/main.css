@@ -380,6 +380,98 @@
     color: var(--brand-ink);
   }
 
+  /* 四屏交互 SVG */
+  .demo-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 26px 22px;
+    max-width: 760px;
+    margin-inline: auto;
+  }
+  @media (max-width: 560px) {
+    .demo-grid {
+      grid-template-columns: 1fr;
+      gap: 22px;
+    }
+  }
+  .demo {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .demo-phone {
+    width: 100%;
+    max-width: 300px;
+  }
+  .screen-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 21px;
+    background: var(--canvas2);
+  }
+  .screen-svg text {
+    font-family: inherit;
+  }
+  .demo-row,
+  .demo-cat,
+  .demo-key,
+  .demo-day,
+  .demo-seg,
+  .demo-hit {
+    cursor: pointer;
+  }
+  .demo-row > rect,
+  .demo-cat > rect,
+  .demo-key > rect,
+  .demo-day > rect,
+  .demo-seg > rect {
+    transition: fill 0.12s ease;
+  }
+  .demo-row:hover > rect,
+  .demo-key:hover > rect,
+  .demo-day:hover > rect {
+    fill: var(--canvas);
+  }
+  .demo-row .demo-actions {
+    opacity: 0;
+    transition: opacity 0.12s ease;
+    pointer-events: none;
+  }
+  .demo-row.is-sel > rect {
+    fill: var(--brand-tint);
+    stroke-width: 2.5;
+  }
+  .demo-row.is-sel .demo-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .demo-cat.is-sel > rect {
+    fill: var(--brand-tint);
+    stroke-width: 2.5;
+  }
+  .demo-subs {
+    display: none;
+  }
+  .demo-seg:not(.is-sel) > rect {
+    fill: var(--paper);
+  }
+  .demo-seg.is-sel > rect {
+    fill: var(--brand-tint);
+  }
+  .demo :focus-visible {
+    outline: 3px solid var(--brand-deep);
+    outline-offset: 2px;
+  }
+  .demo figcaption {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink3);
+    text-align: center;
+  }
+
   /* 截图画廊：桌面三列 / 平板两列 / 手机横滑 */
   .shots-grid {
     display: grid;
