@@ -578,3 +578,5 @@ export function initDemo(): void {
 }
 
 export { COLORS as DEMO_COLORS }
+
+/* cache-bust: 2026-12-09 首次上线，绕开边缘缓存的旧 404 */
