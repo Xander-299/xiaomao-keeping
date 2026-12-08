@@ -140,13 +140,18 @@
 
       <!-- 实际界面 -->
       <section id="shots" class="wrap py-8 md:py-10">
-        <div class="sec-head mb-6">
-          <h2 class="h2">实际界面</h2>
-          <p class="small">
-            Redmi K50 真机截图，Material 3 主题（琥珀 seed，可切五套配色）；界面元素全部代码绘制，不引第三方图库。
-          </p>
+        <div class="sec-head mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+          <div>
+            <h2 class="h2">实际界面</h2>
+            <p class="small">
+              Redmi K50 真机截图，Material 3 主题（琥珀 seed，可切五套配色）；界面元素全部代码绘制，不引第三方图库。
+            </p>
+          </div>
+          <p class="micro whitespace-nowrap">← 左右滑动看这 6 张 →</p>
         </div>
-        <div class="shots-grid">
+        <div class="shots-shell">
+          <button class="shots-arrow prev" type="button" data-shots-prev aria-label="往前翻一张">‹</button>
+          <div class="shots-grid" data-shots-track>
           <figure >
             <img data-shot="home" src="/shots/home-light.jpg" width="540" height="1162" alt="首页：月度支出 hero、预算条与本月流水" />
             <figcaption class="small text-center"><b class="text-ink">首页</b> · 月支出 hero · 按天分组流水</figcaption>
@@ -171,6 +176,8 @@
             <img data-shot="chat" src="/shots/chat-light.jpg" width="540" height="1162" alt="问账本：用一句中文问账，拿口语化答案" />
             <figcaption class="small text-center"><b class="text-ink">问一句</b> · 中文问账 · 模板回答不编数字</figcaption>
           </figure>
+          </div>
+          <button class="shots-arrow next" type="button" data-shots-next aria-label="往后翻一张">›</button>
         </div>
       </section>
 

@@ -472,38 +472,45 @@
     text-align: center;
   }
 
-  /* 截图画廊：桌面三列 / 平板两列 / 手机横滑 */
+  /* 截图画廊：一条横向轨道，桌面约 3 张、手机约 1.2 张，左右滑/点箭头 */
   .shots-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 20px;
+    display: flex;
+    gap: 16px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    padding: 4px 2px 12px;
+    scrollbar-width: thin;
   }
-  @media (max-width: 980px) {
-    .shots-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
+  .shots-grid::-webkit-scrollbar {
+    height: 8px;
+  }
+  .shots-grid::-webkit-scrollbar-thumb {
+    background: var(--line);
+    border-radius: 999px;
   }
   @media (max-width: 639px) {
     .shots-grid {
-      display: flex;
-      gap: 14px;
-      overflow-x: auto;
-      scroll-snap-type: x mandatory;
-      padding: 2px 20px 10px;
-      margin-inline: -20px;
-      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding-bottom: 4px;
     }
-    .shots-grid figure {
-      flex: 0 0 74%;
-      scroll-snap-align: center;
+    .shots-grid::-webkit-scrollbar {
+      display: none;
     }
   }
   .shots-grid figure {
+    flex: 0 0 clamp(210px, 26vw, 252px);
+    scroll-snap-align: start;
     margin: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 10px;
+  }
+  @media (max-width: 639px) {
+    .shots-grid figure {
+      flex: 0 0 78%;
+    }
   }
   .shots-grid img {
     width: 100%;
@@ -513,6 +520,47 @@
     border-radius: 20px;
     box-shadow: var(--shadow);
     background: var(--paper);
+  }
+
+  .shots-shell {
+    position: relative;
+  }
+  .shots-arrow {
+    position: absolute;
+    top: 42%;
+    z-index: 2;
+    width: 38px;
+    height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--paper);
+    color: var(--ink);
+    border: var(--bw) solid var(--ink);
+    border-radius: 999px;
+    box-shadow: 0 3px 0 var(--ink);
+    cursor: pointer;
+  }
+  .shots-arrow:hover {
+    transform: translate(1px, 2px);
+    box-shadow: 0 1px 0 var(--ink);
+  }
+  .shots-arrow[disabled] {
+    opacity: 0.35;
+    cursor: default;
+    transform: none;
+    box-shadow: 0 3px 0 var(--ink);
+  }
+  .shots-arrow.prev {
+    left: 8px;
+  }
+  .shots-arrow.next {
+    right: 8px;
+  }
+  @media (max-width: 900px) {
+    .shots-arrow {
+      display: none;
+    }
   }
 
   /* 手机与截图 */
