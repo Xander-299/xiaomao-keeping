@@ -557,7 +557,7 @@
   .shots-arrow.next {
     right: 8px;
   }
-  @media (max-width: 900px) {
+  @media (max-width: 639px) {
     .shots-arrow {
       display: none;
     }
