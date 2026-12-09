@@ -89,12 +89,12 @@ const icon = (name: string, x: number, y: number, size = 22, color: string = COL
 
 const tabItem = (key: string, cx: number, label: string, ic: string, active: string) => {
   const disabled = key === 'assets' || key === 'mine'
-  const color = disabled || active !== key ? COLORS.ink3 : COLORS.ink
+  const color = disabled || active !== key ? COLORS.ink2 : COLORS.ink
   return `<g class="demo-tab${disabled ? ' is-disabled' : ''}" data-tab="${key}" role="button" tabindex="0"
       aria-label="${label}${disabled ? '（演示未包含）' : ''}"${disabled ? ' aria-disabled="true"' : ''}>
       <rect x="${cx - 30}" y="1082" width="60" height="78" fill="transparent"/>
       ${icon(ic, cx - 11, 1108, 22, color)}
-      ${t(cx, 1152, label, { size: 11, fill: color, anchor: 'middle' })}
+      ${t(cx, 1152, label, { size: 12, fill: color, anchor: 'middle' })}
       ${active === key ? `<rect x="${cx - 14}" y="1132" width="28" height="4" rx="2" fill="${COLORS.brand}"/>` : ''}
     </g>`
 }
@@ -107,7 +107,7 @@ const navBar = (active: 'home' | 'calendar') => `
         <rect x="236" y="1078" width="68" height="86" fill="transparent"/>
         <circle cx="270" cy="1092" r="30" fill="${COLORS.brand}" stroke="${COLORS.ink}" stroke-width="2.5"/>
         ${icon('plus', 258, 1080, 24, COLORS.onBrand)}
-        ${t(270, 1152, '记一笔', { size: 11, fill: COLORS.ink3, anchor: 'middle' })}
+        ${t(270, 1152, '记一笔', { size: 13, fill: COLORS.ink2, anchor: 'middle' })}
       </g>
       ${tabItem('home', 55, '首页', 'home', active)}
       ${tabItem('calendar', 169, '日历', 'calendar', active)}
@@ -131,8 +131,8 @@ export const homeSvg = () =>
   svg(
     `
     ${rect(0, 0, 540, 1170, 0, COLORS.canvas2)}
-    ${t(28, 44, '11:08', { size: 13, fill: COLORS.ink3 })}
-    ${t(512, 44, '⌁ ▮ 100%', { size: 12, fill: COLORS.ink3, anchor: 'end' })}
+    ${t(28, 44, '11:08', { size: 13, fill: COLORS.ink2 })}
+    ${t(512, 44, '⌁ ▮ 100%', { size: 13, fill: COLORS.ink2, anchor: 'end' })}
 
     ${t(28, 96, '默认账本', { size: 24, weight: 900 })}
     <g class="demo-hit" data-action="books" role="button" tabindex="0" aria-label="切换账本">
@@ -159,7 +159,7 @@ export const homeSvg = () =>
 
     ${rect(24, 372, 492, 54, 16, COLORS.paper, COLORS.ink, 2)}
     ${t(46, 406, '设本月预算', { size: 14, fill: COLORS.ink2 })}
-    ${t(492, 406, '›', { size: 18, fill: COLORS.ink3, anchor: 'end' })}
+    ${t(492, 406, '›', { size: 18, fill: COLORS.ink2, anchor: 'end' })}
 
     ${rect(24, 440, 238, 54, 16, COLORS.paper, COLORS.ink, 2)}
     ${t(44, 474, '记一笔 / 问一句', { size: 14 })}
@@ -167,14 +167,14 @@ export const homeSvg = () =>
     ${t(294, 474, '本月还剩多少', { size: 14, fill: COLORS.brandInk })}
 
     ${t(26, 546, '本月账单', { size: 20, weight: 900 })}
-    ${t(514, 546, '全部账单 ›', { size: 12, fill: COLORS.ink3, anchor: 'end' })}
+    ${t(514, 546, '全部账单 ›', { size: 13, fill: COLORS.ink2, anchor: 'end' })}
 
     ${homeRows
       .map(
         (r, i) => `
       <g class="demo-row" data-row="${i}" role="button" tabindex="0" aria-label="${esc(r.name)} ${r.amount}">
         ${rect(24, 566 + i * 96, 492, 84, 18, COLORS.paper, COLORS.ink, 2)}
-        ${t(44, 596 + i * 96, r.day, { size: 11, fill: COLORS.ink3 })}
+        ${t(44, 596 + i * 96, r.day, { size: 13, fill: COLORS.ink2 })}
         <circle cx="66" cy="${620 + i * 96}" r="17" fill="${r.color}"/>
         ${icon(r.icon, 54, 608 + i * 96, 22, COLORS.ink)}
         ${t(96, 626 + i * 96, r.name, { size: 15 })}
@@ -238,7 +238,7 @@ export const recordSvg = () =>
         <g class="demo-cat" data-cat="${i}" role="button" tabindex="0" aria-label="${esc(c.name)}">
           <rect x="${x}" y="${y}" width="86" height="52" rx="16" fill="${COLORS.paper}" stroke="${COLORS.ink}" stroke-width="2"/>
           ${icon(c.icon, x + 26, y + 12, 26, COLORS.ink)}
-          ${t(x + 43, y + 82, c.name, { size: 13, fill: COLORS.ink2, anchor: 'middle' })}
+          ${t(x + 43, y + 82, c.name, { size: 15, fill: COLORS.ink, anchor: 'middle' })}
         </g>`
     }).join('')}
 
@@ -247,13 +247,13 @@ export const recordSvg = () =>
         .map(
           (s, i) =>
             `${rect(26 + i * 98, 372, 86, 32, 16, i === 0 ? COLORS.brandTint : COLORS.paper, COLORS.ink, 1.5)}
-             ${t(69 + i * 98, 393, s, { size: 12, fill: i === 0 ? COLORS.brandInk : COLORS.ink2, anchor: 'middle' })}`,
+             ${t(69 + i * 98, 393, s, { size: 13, fill: i === 0 ? COLORS.brandInk : COLORS.ink, anchor: 'middle' })}`,
         )
         .join('')}
     </g>
 
     <text x="516" y="470" font-size="46" font-weight="900" text-anchor="end" letter-spacing="-1" fill="${COLORS.ink}">¥ <tspan data-amount>0.00</tspan></text>
-    <text x="516" y="500" font-size="12" font-weight="700" text-anchor="end" fill="${COLORS.ink3}"><tspan data-hint>选分类、输金额</tspan></text>
+    <text x="516" y="500" font-size="12" font-weight="700" text-anchor="end" fill="${COLORS.ink2}"><tspan data-hint>选分类、输金额</tspan></text>
 
     ${rect(24, 522, 120, 40, 20, COLORS.paper, COLORS.ink, 1.5)}
     ${t(84, 548, '12-05', { size: 12, anchor: 'middle' })}
@@ -263,7 +263,7 @@ export const recordSvg = () =>
     ${t(344, 548, '每月重复', { size: 12, anchor: 'middle' })}
 
     ${rect(24, 580, 492, 48, 16, COLORS.paper, COLORS.line, 2)}
-    ${t(44, 610, '备注：早餐', { size: 13, fill: COLORS.ink3 })}
+    ${t(44, 610, '备注：早餐', { size: 13, fill: COLORS.ink2 })}
 
     ${KEYS.map((k, i) => {
       const col = i % 4
@@ -315,20 +315,20 @@ export const calendarSvg = () =>
     </g>
 
     ${['日', '一', '二', '三', '四', '五', '六']
-      .map((d, i) => t(58 + i * 72, 108, d, { size: 12, fill: COLORS.ink3, anchor: 'middle' }))
+      .map((d, i) => t(58 + i * 72, 108, d, { size: 13, fill: COLORS.ink2, anchor: 'middle' }))
       .join('')}
     <g data-days></g>
 
     ${rect(24, 806, 492, 54, 16, COLORS.paper, COLORS.ink, 2)}
     ${t(46, 840, '月结余 -441.18', { size: 15, weight: 800 })}
-    ${t(494, 840, '日均支出 19.18', { size: 12, fill: COLORS.ink3, anchor: 'end' })}
+    ${t(494, 840, '日均支出 19.18', { size: 13, fill: COLORS.ink2, anchor: 'end' })}
 
     <g data-day-card>
       ${rect(24, 878, 492, 148, 20, COLORS.paper, COLORS.ink, 2)}
       ${t(46, 912, '今天 11月23日 · 周一', { size: 14, weight: 800 })}
       ${t(46, 946, '餐饮 · 美团  ¥ 11.50', { size: 14, fill: COLORS.ink2 })}
       ${t(46, 974, '其他 · 微信支付  ¥ 10.31', { size: 14, fill: COLORS.ink2 })}
-      ${t(46, 1004, '0 笔 · 支出 ¥0.00', { size: 12, fill: COLORS.ink3 })}
+      ${t(46, 1004, '0 笔 · 支出 ¥0.00', { size: 13, fill: COLORS.ink2 })}
     </g>
 
     ${navBar('calendar')}`,
@@ -349,11 +349,11 @@ export const statsSvg = () =>
     ${t(270, 108, '‹　2026年11月　›', { size: 16, weight: 800, anchor: 'middle' })}
 
     ${rect(24, 136, 492, 120, 20, COLORS.paper, COLORS.ink, 2)}
-    ${t(52, 166, '收入', { size: 12, fill: COLORS.ink3 })}
+    ${t(52, 166, '收入', { size: 13, fill: COLORS.ink2 })}
     <text x="52" y="206" font-size="24" font-weight="900" fill="${COLORS.green}"><tspan data-income>0.01</tspan></text>
-    ${t(232, 166, '支出', { size: 12, fill: COLORS.ink3 })}
+    ${t(232, 166, '支出', { size: 13, fill: COLORS.ink2 })}
     <text x="232" y="206" font-size="24" font-weight="900" fill="${COLORS.red}"><tspan data-expense>441.19</tspan></text>
-    ${t(414, 166, '结余', { size: 12, fill: COLORS.ink3 })}
+    ${t(414, 166, '结余', { size: 13, fill: COLORS.ink2 })}
     ${t(414, 206, '-441.18', { size: 24, weight: 900, fill: COLORS.ink2 })}
 
     ${rect(24, 280, 492, 300, 20, COLORS.paper, COLORS.ink, 2)}
@@ -364,7 +364,7 @@ export const statsSvg = () =>
     </g>
     <g class="demo-seg" data-seg="income" role="button" tabindex="0" aria-label="按收入统计">
       ${rect(442, 296, 50, 34, 17, COLORS.paper, COLORS.ink, 1.5)}
-      ${t(467, 318, '收入', { size: 12, fill: COLORS.ink2, anchor: 'middle' })}
+      ${t(467, 318, '收入', { size: 13, fill: COLORS.ink2, anchor: 'middle' })}
     </g>
 
     <g transform="translate(140,440)" data-donut>
@@ -374,17 +374,17 @@ export const statsSvg = () =>
       <circle r="86" fill="none" stroke="${COLORS.red}" stroke-width="34" stroke-dasharray="27 513"
         stroke-dashoffset="-500" transform="rotate(-90)"/>
       ${t(0, -4, '441.19', { size: 20, weight: 900, anchor: 'middle' })}
-      ${t(0, 22, '合计（元）', { size: 11, fill: COLORS.ink3, anchor: 'middle' })}
+      ${t(0, 22, '合计（元）', { size: 13, fill: COLORS.ink2, anchor: 'middle' })}
     </g>
 
     ${rect(300, 400, 14, 14, 7, COLORS.green)}
     ${t(324, 412, '其他', { size: 13 })}
     ${t(492, 412, '418.09', { size: 13, weight: 800, anchor: 'end' })}
-    ${t(440, 412, '94.8%', { size: 12, fill: COLORS.ink3, anchor: 'end' })}
+    ${t(440, 412, '94.8%', { size: 13, fill: COLORS.ink2, anchor: 'end' })}
     ${rect(300, 446, 14, 14, 7, COLORS.red)}
     ${t(324, 458, '餐饮', { size: 13 })}
     ${t(492, 458, '23.10', { size: 13, weight: 800, anchor: 'end' })}
-    ${t(440, 458, '5.2%', { size: 12, fill: COLORS.ink3, anchor: 'end' })}
+    ${t(440, 458, '5.2%', { size: 13, fill: COLORS.ink2, anchor: 'end' })}
 
     ${rect(24, 610, 492, 250, 20, COLORS.paper, COLORS.ink, 2)}
     ${t(46, 646, '近 6 个月趋势', { size: 16, weight: 900 })}
@@ -403,7 +403,7 @@ export const statsSvg = () =>
         ([x, h], i) => `
         ${rect(x, 812 - h, 26, h, 13, COLORS.red)}
         ${rect(x, 790, 26, 4, 2, COLORS.ink)}
-        ${t(x + 13, 842, ['6月', '7月', '8月', '9月', '10月', '11月'][i], { size: 11, fill: COLORS.ink3, anchor: 'middle' })}`,
+        ${t(x + 13, 842, ['6月', '7月', '8月', '9月', '10月', '11月'][i], { size: 13, fill: COLORS.ink2, anchor: 'middle' })}`,
       )
       .join('')}`,
     '统计：分类占比圆环与近 6 个月趋势',
@@ -520,11 +520,11 @@ const renderDays = (root: HTMLElement, month: number) => {
     cells.push(`
       <g class="demo-day${selected ? ' is-sel' : ''}" data-day="${inMonth ? raw : ''}" role="button" tabindex="0" aria-label="${info.label}${dayLabel}日">
         ${rect(x, y, 68, 96, 14, selected ? COLORS.brandTint : 'transparent', selected ? COLORS.ink : 'none', 2)}
-        ${t(x + 34, y + 30, String(dayLabel), { size: 15, weight: selected ? 900 : 700, fill: inMonth ? COLORS.ink : COLORS.ink3, anchor: 'middle' })}
+        ${t(x + 34, y + 30, String(dayLabel), { size: 15, weight: selected ? 900 : 700, fill: inMonth ? COLORS.ink : COLORS.ink2, anchor: 'middle' })}
         ${
           amt
             ? t(x + 34, y + 56, amt[0], {
-                size: 9.5,
+                size: 10.5,
                 weight: 700,
                 fill: amt[1] === 'r' ? COLORS.red : COLORS.green,
                 anchor: 'middle',
