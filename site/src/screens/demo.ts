@@ -422,35 +422,54 @@ const onActivate = (el: Element, fn: () => void) => {
   })
 }
 
-const mountHome = (root: HTMLElement) => {
-  root.querySelectorAll<SVGGElement>('.demo-row').forEach((row) => {
+type HomeCtl = { selectRow: (i: number) => void; reset: () => void }
+type RecordCtl = { selectCategory: (i: number) => void; setAmount: (v: string) => void; reset: () => void }
+type CalendarCtl = { next: () => void; reset: () => void }
+type StatsCtl = { setMode: (m: 'expense' | 'income') => void; reset: () => void }
+
+const mountHome = (root: HTMLElement): HomeCtl => {
+  const selectRow = (i: number) => {
+    root.querySelectorAll('.demo-row').forEach((r, idx) => {
+      r.classList.toggle('is-sel', idx === i)
+    })
+  }
+  root.querySelectorAll<SVGGElement>('.demo-row').forEach((row, i) => {
     onActivate(row, () => {
       const was = row.classList.contains('is-sel')
       root.querySelectorAll('.demo-row').forEach((r) => r.classList.remove('is-sel'))
       if (!was) row.classList.add('is-sel')
     })
+    row.dataset.index = String(i)
   })
+  return {
+    selectRow,
+    reset: () => root.querySelectorAll('.demo-row').forEach((r) => r.classList.remove('is-sel')),
+  }
 }
 
-const mountRecord = (root: HTMLElement) => {
+const mountRecord = (root: HTMLElement): RecordCtl => {
   const amountEl = root.querySelector('[data-amount]')
   const hintEl = root.querySelector('[data-hint]')
+  const subs = root.querySelector<SVGGElement>('.demo-subs')
   let amount = ''
 
   const render = () => {
     if (amountEl) amountEl.textContent = amount ? amount : '0.00'
-    if (hintEl) {
-      hintEl.textContent = amount ? '按「保存」入账（演示）' : '选分类、输金额'
-    }
+    if (hintEl) hintEl.textContent = amount ? '按「保存」入账（演示）' : '选分类、输金额'
   }
 
-  root.querySelectorAll<SVGGElement>('.demo-cat').forEach((cat) => {
-    onActivate(cat, () => {
-      root.querySelectorAll('.demo-cat').forEach((c) => c.classList.remove('is-sel'))
-      cat.classList.add('is-sel')
-      const subs = root.querySelector('.demo-subs') as SVGGElement | null
-      if (subs) subs.style.display = cat.dataset.cat === '0' ? 'inline' : 'none'
-    })
+  const selectCategory = (i: number) => {
+    root.querySelectorAll('.demo-cat').forEach((c, idx) => c.classList.toggle('is-sel', idx === i))
+    if (subs) subs.style.display = i === 0 ? 'inline' : 'none'
+  }
+
+  const setAmount = (v: string) => {
+    amount = v
+    render()
+  }
+
+  root.querySelectorAll<SVGGElement>('.demo-cat').forEach((cat, i) => {
+    onActivate(cat, () => selectCategory(i))
   })
 
   root.querySelectorAll<SVGGElement>('.demo-key').forEach((key) => {
@@ -461,6 +480,17 @@ const mountRecord = (root: HTMLElement) => {
       render()
     })
   })
+
+  return {
+    selectCategory,
+    setAmount,
+    reset: () => {
+      amount = ''
+      render()
+      root.querySelectorAll('.demo-cat').forEach((c) => c.classList.remove('is-sel'))
+      if (subs) subs.style.display = 'none'
+    },
+  }
 }
 
 const MONTHS: Record<number, { label: string; start: number; days: number }> = {
@@ -480,7 +510,7 @@ const renderDays = (root: HTMLElement, month: number) => {
   for (let i = 0; i < 42; i++) {
     const raw = i - info.start + 1
     const inMonth = raw >= 1 && raw <= info.days
-    const label = raw < 1 ? prevDays + raw : raw > info.days ? raw - info.days : raw
+    const dayLabel = raw < 1 ? prevDays + raw : raw > info.days ? raw - info.days : raw
     const col = i % 7
     const row = Math.floor(i / 7)
     const x = 22 + col * 72
@@ -488,9 +518,9 @@ const renderDays = (root: HTMLElement, month: number) => {
     const amt = inMonth && month === 11 ? dayAmounts[raw] : undefined
     const selected = inMonth && month === 11 && raw === 23
     cells.push(`
-      <g class="demo-day${selected ? ' is-sel' : ''}" data-day="${inMonth ? raw : ''}" role="button" tabindex="0" aria-label="${info.label}${label}日">
+      <g class="demo-day${selected ? ' is-sel' : ''}" data-day="${inMonth ? raw : ''}" role="button" tabindex="0" aria-label="${info.label}${dayLabel}日">
         ${rect(x, y, 68, 96, 14, selected ? COLORS.brandTint : 'transparent', selected ? COLORS.ink : 'none', 2)}
-        ${t(x + 34, y + 30, String(label), { size: 15, weight: selected ? 900 : 700, fill: inMonth ? COLORS.ink : COLORS.ink3, anchor: 'middle' })}
+        ${t(x + 34, y + 30, String(dayLabel), { size: 15, weight: selected ? 900 : 700, fill: inMonth ? COLORS.ink : COLORS.ink3, anchor: 'middle' })}
         ${
           amt
             ? t(x + 34, y + 56, amt[0], {
@@ -507,32 +537,28 @@ const renderDays = (root: HTMLElement, month: number) => {
   holder.innerHTML = cells.join('')
 }
 
-const mountCalendar = (root: HTMLElement) => {
+const mountCalendar = (root: HTMLElement): CalendarCtl => {
   let month = 11
   renderDays(root, month)
   root.querySelectorAll<SVGGElement>('[data-action]').forEach((btn) => {
     onActivate(btn, () => {
-      const a = btn.dataset.action
-      month = a === 'next' ? Math.min(12, month + 1) : Math.max(10, month - 1)
+      month = btn.dataset.action === 'next' ? Math.min(12, month + 1) : Math.max(10, month - 1)
       renderDays(root, month)
     })
   })
-  root.addEventListener('click', (e) => {
-    const dayEl = (e.target as Element).closest<SVGGElement>('.demo-day')
-    if (!dayEl) return
-    root.querySelectorAll('.demo-day').forEach((d) => {
-      d.classList.remove('is-sel')
-      d.querySelector('rect')?.setAttribute('fill', 'transparent')
-      d.querySelector('rect')?.setAttribute('stroke', 'none')
-    })
-    dayEl.classList.add('is-sel')
-    const r = dayEl.querySelector('rect')
-    r?.setAttribute('fill', COLORS.brandTint)
-    r?.setAttribute('stroke', COLORS.ink)
-  })
+  return {
+    next: () => {
+      month = Math.min(12, month + 1)
+      renderDays(root, month)
+    },
+    reset: () => {
+      month = 11
+      renderDays(root, month)
+    },
+  }
 }
 
-const mountStats = (root: HTMLElement) => {
+const mountStats = (root: HTMLElement): StatsCtl => {
   const donut = root.querySelector('[data-donut]')
   const income = root.querySelector('[data-income]')
   const expense = root.querySelector('[data-expense]')
@@ -555,19 +581,24 @@ const mountStats = (root: HTMLElement) => {
       if (income) income.textContent = '520.00'
       if (expense) expense.textContent = '0.00'
     }
+    root.querySelectorAll<SVGGElement>('.demo-seg').forEach((s) => {
+      s.classList.toggle('is-sel', s.dataset.seg === mode)
+    })
   }
 
-  const seg = root.querySelectorAll<SVGGElement>('.demo-seg')
-  seg.forEach((s) =>
-    onActivate(s, () => {
-      mode = s.dataset.seg === 'income' ? 'income' : 'expense'
-      seg.forEach((x) => x.classList.toggle('is-sel', x === s))
-      paint()
-    }),
-  )
+  const setMode = (m: 'expense' | 'income') => {
+    mode = m
+    paint()
+  }
+
+  root.querySelectorAll<SVGGElement>('.demo-seg').forEach((s) => {
+    onActivate(s, () => setMode(s.dataset.seg === 'income' ? 'income' : 'expense'))
+  })
+
+  return { setMode, reset: () => setMode('expense') }
 }
 
-const MOUNTS: Record<string, (root: HTMLElement) => void> = {
+const MOUNTS: Record<string, (root: HTMLElement) => unknown> = {
   home: mountHome,
   record: mountRecord,
   calendar: mountCalendar,
@@ -585,17 +616,14 @@ type View = 'home' | 'record' | 'calendar' | 'stats'
 
 const VIEWS: View[] = ['home', 'record', 'calendar', 'stats']
 
-const HINTS: Record<View, string[]> = {
-  home: ['点一笔流水：浮出「编辑 / 删除」', '点右上角图标：进入统计', '底栏「资产 / 我的」是灰的（演示未包含）'],
-  record: ['点分类格：出现二级分类', '点数字键：金额预览', '「保存」：回首页，不会真记账'],
-  calendar: ['点 ‹ › ：翻到上 / 下个月', '点某天：高亮那一天', '底栏可切回首页'],
-  stats: ['点「支出 / 收入」：环图与合计联动', '点左上角返回首页'],
-}
+type Ctls = { home: HomeCtl; record: RecordCtl; calendar: CalendarCtl; stats: StatsCtl }
+
+type Step = { key: string; label: string; run: (ctl: Ctls) => void }
 
 let toastTimer = 0
 
-const toast = (root: HTMLElement, text: string) => {
-  const el = root.querySelector<HTMLElement>('[data-demo-toast]')
+const toast = (_root: HTMLElement, text: string) => {
+  const el = document.querySelector<HTMLElement>('[data-demo-toast]')
   if (!el) return
   el.textContent = text
   el.hidden = false
@@ -611,54 +639,105 @@ export function initDemo(): void {
   const root = document.querySelector<HTMLElement>('[data-demo-root]')
   if (!root) return
 
+  const ctl = {} as Ctls
   // 四屏都挂上（隐藏的也挂），切回来状态还在
   for (const view of VIEWS) {
     const host = root.querySelector<HTMLElement>(`.demo-view[data-view="${view}"]`)
     if (!host) continue
     host.innerHTML = RENDERERS[view]()
-    MOUNTS[view](host)
+    ctl[view] = MOUNTS[view](host) as never
+    // 屏内元素只作为演示画面：去掉可点语义，避免自由点击带来的误操作
+    host.querySelectorAll('[role="button"]').forEach((el) => el.removeAttribute('role'))
+    host.querySelectorAll('[tabindex]').forEach((el) => el.removeAttribute('tabindex'))
   }
 
-  const hintList = document.querySelector<HTMLElement>('[data-demo-hints]')
+  const stepsHost = document.querySelector<HTMLElement>('[data-demo-steps]')
+  const resetBtn = document.querySelector<HTMLButtonElement>('[data-demo-reset]')
+
   const setView = (view: View) => {
     root.dataset.currentView = view
     for (const v of VIEWS) {
       const el = root.querySelector<HTMLElement>(`.demo-view[data-view="${v}"]`)
       if (el) el.hidden = v !== view
     }
-    if (hintList) {
-      hintList.innerHTML = HINTS[view].map((h) => `<li>${esc(h)}</li>`).join('')
-    }
   }
 
-  const go = (key: string) => {
-    if (key === 'assets' || key === 'mine') {
-      toast(root, '演示未包含这一屏')
-      return
-    }
-    if (key === 'save') {
-      toast(root, '演示：不会写入真实账本')
-      setView('home')
-      return
-    }
-    if (VIEWS.includes(key as View)) setView(key as View)
-  }
+  const STEPS: Step[] = [
+    { key: 'record', label: '打开「记一笔」', run: () => setView('record') },
+    {
+      key: 'category',
+      label: '选分类「餐饮」',
+      run: (c) => {
+        setView('record')
+        c.record.selectCategory(0)
+      },
+    },
+    {
+      key: 'amount',
+      label: '输入金额 12',
+      run: (c) => {
+        setView('record')
+        c.record.selectCategory(0)
+        c.record.setAmount('12')
+      },
+    },
+    {
+      key: 'save',
+      label: '保存，回首页',
+      run: (c) => {
+        setView('record')
+        c.record.selectCategory(0)
+        c.record.setAmount('12')
+        toast(root, '演示：不会写入真实账本')
+        window.setTimeout(() => setView('home'), 350)
+      },
+    },
+    {
+      key: 'month',
+      label: '日历翻到 12 月',
+      run: (c) => {
+        setView('calendar')
+        c.calendar.next()
+      },
+    },
+    {
+      key: 'income',
+      label: '统计切到「收入」',
+      run: (c) => {
+        setView('stats')
+        c.stats.setMode('income')
+      },
+    },
+  ]
 
-  // 点击委派：底栏、统计图标、返回、保存共用 [data-tab]
-  root.addEventListener('click', (e) => {
-    const tab = (e.target as Element).closest<Element>('[data-tab]')
-    if (tab) go(tab.getAttribute('data-tab') ?? '')
-  })
-
-  // 键盘：Tab 到可点元素后 Enter / Space 等价点击（点击本身由上面的委派处理）
-  root.querySelectorAll<Element>('[data-tab]').forEach((el) => {
-    el.addEventListener('keydown', (e) => {
-      const ev = e as KeyboardEvent
-      if (ev.key === 'Enter' || ev.key === ' ') {
-        ev.preventDefault()
-        go(el.getAttribute('data-tab') ?? '')
-      }
+  const markStep = (key: string) => {
+    stepsHost?.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
+      b.classList.toggle('is-on', b.dataset.step === key)
     })
+  }
+
+  if (stepsHost) {
+    stepsHost.innerHTML = STEPS.map(
+      (s, i) =>
+        `<li><button type="button" data-step="${s.key}"><span class="n">${i + 1}</span>${esc(s.label)}</button></li>`,
+    ).join('')
+    stepsHost.addEventListener('click', (e) => {
+      const btn = (e.target as Element).closest<HTMLButtonElement>('button[data-step]')
+      if (!btn) return
+      const step = STEPS.find((s) => s.key === btn.dataset.step)
+      if (!step) return
+      step.run(ctl)
+      markStep(step.key)
+    })
+  }
+
+  resetBtn?.addEventListener('click', () => {
+    ctl.home.reset()
+    ctl.record.reset()
+    ctl.calendar.reset()
+    ctl.stats.reset()
+    setView('home')
+    markStep('')
   })
 
   setView('home')

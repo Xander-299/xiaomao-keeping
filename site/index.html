@@ -115,25 +115,27 @@
         <div class="sec-head mb-6">
           <h2 class="h2">交互演示</h2>
           <p class="small">
-            一台手机、四个屏：底栏切首页/日历，中央 + 进记一笔，右上角进统计。矢量绘制，不是录屏。
+            一台手机、四个屏：按步骤按钮点，手机里就演示对应的操作。矢量绘制，不是录屏。
           </p>
         </div>
         <div class="demo-stage">
-          <div class="phone demo-phone" data-demo-root>
-            <div class="demo-view" data-view="home"></div>
-            <div class="demo-view" data-view="record" hidden></div>
-            <div class="demo-view" data-view="calendar" hidden></div>
-            <div class="demo-view" data-view="stats" hidden></div>
+          <div class="demo-main">
+            <div class="phone demo-phone" data-demo-root>
+              <div class="demo-view" data-view="home"></div>
+              <div class="demo-view" data-view="record" hidden></div>
+              <div class="demo-view" data-view="calendar" hidden></div>
+              <div class="demo-view" data-view="stats" hidden></div>
+            </div>
             <div class="demo-toast" data-demo-toast hidden></div>
           </div>
           <aside class="demo-side">
-            <p class="demo-side-title">现在可以点这里</p>
-            <ul class="demo-hints" data-demo-hints></ul>
-            <p class="micro">键盘：Tab 聚焦，Enter / 空格触发。</p>
+            <p class="demo-side-title">按步骤看效果</p>
+            <ol class="demo-steps" data-demo-steps></ol>
+            <button class="btn ghost demo-reset" type="button" data-demo-reset>重来</button>
           </aside>
         </div>
         <p class="demo-foot">
-          图片仅代表演示效果，实际交互以真机为准 · 示例数据，不写入真实账本 · 点底栏 / 分类 / 键盘 / 月份都能操作
+          图片仅代表演示效果，实际交互以真机为准 · 示例数据，不写入真实账本 · 按步骤按钮顺序点即可看完整个流程
         </p>
       </section>
 
