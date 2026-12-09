@@ -87,6 +87,34 @@ const icon = (name: string, x: number, y: number, size = 22, color: string = COL
   return `<g transform="translate(${x},${y}) scale(${size / 24})" fill="none" stroke="${color}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${body}</g>`
 }
 
+const tabItem = (key: string, cx: number, label: string, ic: string, active: string) => {
+  const disabled = key === 'assets' || key === 'mine'
+  const color = disabled || active !== key ? COLORS.ink3 : COLORS.ink
+  return `<g class="demo-tab${disabled ? ' is-disabled' : ''}" data-tab="${key}" role="button" tabindex="0"
+      aria-label="${label}${disabled ? '（演示未包含）' : ''}"${disabled ? ' aria-disabled="true"' : ''}>
+      <rect x="${cx - 30}" y="1082" width="60" height="78" fill="transparent"/>
+      ${icon(ic, cx - 11, 1108, 22, color)}
+      ${t(cx, 1152, label, { size: 11, fill: color, anchor: 'middle' })}
+      ${active === key ? `<rect x="${cx - 14}" y="1132" width="28" height="4" rx="2" fill="${COLORS.brand}"/>` : ''}
+    </g>`
+}
+
+const navBar = (active: 'home' | 'calendar') => `
+    <g class="demo-nav">
+      ${rect(0, 1076, 540, 94, 0, COLORS.paper)}
+      <path d="M0 1076h540" stroke="${COLORS.ink}" stroke-width="2"/>
+      <g class="demo-tab" data-tab="record" role="button" tabindex="0" aria-label="记一笔">
+        <rect x="236" y="1078" width="68" height="86" fill="transparent"/>
+        <circle cx="270" cy="1092" r="30" fill="${COLORS.brand}" stroke="${COLORS.ink}" stroke-width="2.5"/>
+        ${icon('plus', 258, 1080, 24, COLORS.onBrand)}
+        ${t(270, 1152, '记一笔', { size: 11, fill: COLORS.ink3, anchor: 'middle' })}
+      </g>
+      ${tabItem('home', 55, '首页', 'home', active)}
+      ${tabItem('calendar', 169, '日历', 'calendar', active)}
+      ${tabItem('assets', 383, '资产', 'wallet', active)}
+      ${tabItem('mine', 497, '我的', 'user', active)}
+    </g>`
+
 const svg = (inner: string, label: string) =>
   `<svg viewBox="0 0 540 1170" role="img" aria-label="${esc(label)}" class="screen-svg" preserveAspectRatio="xMidYMid meet">${inner}</svg>`
 
@@ -112,7 +140,10 @@ export const homeSvg = () =>
     </g>
     ${icon('search', 366, 78, 22, COLORS.ink2)}
     ${icon('chart', 420, 78, 22, COLORS.ink2)}
-    ${icon('stats', 474, 78, 22, COLORS.ink2)}
+    <g data-tab="stats" role="button" tabindex="0" aria-label="统计">
+      <rect x="456" y="62" width="44" height="44" rx="12" fill="transparent"/>
+      ${icon('stats', 468, 76, 22, COLORS.ink2)}
+    </g>
 
     ${rect(24, 120, 492, 232, 26, COLORS.brand)}
     ${t(50, 162, '11月 · 支出', { size: 15, fill: COLORS.onBrand, opacity: 0.75 })}
@@ -158,20 +189,7 @@ export const homeSvg = () =>
       )
       .join('')}
 
-    <g class="demo-nav">
-      ${rect(0, 1076, 540, 94, 0, COLORS.paper)}
-      <path d="M0 1076h540" stroke="${COLORS.ink}" stroke-width="2"/>
-      <circle cx="270" cy="1092" r="30" fill="${COLORS.brand}" stroke="${COLORS.ink}" stroke-width="2.5"/>
-      ${icon('plus', 258, 1080, 24, COLORS.onBrand)}
-      ${icon('home', 44, 1108, 22, COLORS.ink)}
-      ${t(55, 1152, '首页', { size: 11, anchor: 'middle' })}
-      ${icon('calendar', 158, 1108, 22, COLORS.ink3)}
-      ${t(169, 1152, '日历', { size: 11, fill: COLORS.ink3, anchor: 'middle' })}
-      ${icon('wallet', 372, 1108, 22, COLORS.ink3)}
-      ${t(383, 1152, '资产', { size: 11, fill: COLORS.ink3, anchor: 'middle' })}
-      ${icon('user', 486, 1108, 22, COLORS.ink3)}
-      ${t(497, 1152, '我的', { size: 11, fill: COLORS.ink3, anchor: 'middle' })}
-    </g>`,
+    ${navBar('home')}`,
     '小耄记账首页：月支出、预算、本月流水',
   )
 
@@ -196,9 +214,15 @@ export const recordSvg = () =>
   svg(
     `
     ${rect(0, 0, 540, 1170, 0, COLORS.canvas2)}
-    ${icon('back', 24, 34, 24)}
-    ${t(270, 52, '记一笔', { size: 19, weight: 900, anchor: 'middle' })}
-    ${t(516, 52, '保存', { size: 14, fill: COLORS.brandDeep, anchor: 'end' })}
+    <g data-tab="home" role="button" tabindex="0" aria-label="返回">
+      <rect x="12" y="22" width="44" height="44" rx="12" fill="transparent"/>
+      ${icon('back', 24, 34, 24)}
+    </g>
+    ${t(270, 52, '记一笔' , { size: 19, weight: 900, anchor: 'middle' })}
+    <g data-tab="save" role="button" tabindex="0" aria-label="保存">
+      <rect x="468" y="26" width="62" height="40" rx="10" fill="transparent"/>
+      ${t(516, 52, '保存', { size: 14, fill: COLORS.brandDeep, anchor: 'end' })}
+    </g>
 
     ${rect(24, 84, 236, 44, 22, COLORS.brand, COLORS.ink, 2)}
     ${t(142, 112, '支出', { size: 15, weight: 800, fill: COLORS.onBrand, anchor: 'middle' })}
@@ -307,20 +331,7 @@ export const calendarSvg = () =>
       ${t(46, 1004, '0 笔 · 支出 ¥0.00', { size: 12, fill: COLORS.ink3 })}
     </g>
 
-    <g class="demo-nav">
-      ${rect(0, 1076, 540, 94, 0, COLORS.paper)}
-      <path d="M0 1076h540" stroke="${COLORS.ink}" stroke-width="2"/>
-      <circle cx="270" cy="1092" r="30" fill="${COLORS.brand}" stroke="${COLORS.ink}" stroke-width="2.5"/>
-      ${icon('plus', 258, 1080, 24, COLORS.onBrand)}
-      ${icon('home', 44, 1108, 22, COLORS.ink3)}
-      ${t(55, 1152, '首页', { size: 11, fill: COLORS.ink3, anchor: 'middle' })}
-      ${icon('calendar', 158, 1108, 22, COLORS.ink)}
-      ${t(169, 1152, '日历', { size: 11, anchor: 'middle' })}
-      ${icon('wallet', 372, 1108, 22, COLORS.ink3)}
-      ${t(383, 1152, '资产', { size: 11, fill: COLORS.ink3, anchor: 'middle' })}
-      ${icon('user', 486, 1108, 22, COLORS.ink3)}
-      ${t(497, 1152, '我的', { size: 11, fill: COLORS.ink3, anchor: 'middle' })}
-    </g>`,
+    ${navBar('calendar')}`,
     '日历：每日收支标注、长按记账、左右滑翻月',
   )
 
@@ -330,8 +341,11 @@ export const statsSvg = () =>
   svg(
     `
     ${rect(0, 0, 540, 1170, 0, COLORS.canvas2)}
-    ${icon('back', 24, 34, 24)}
-    ${t(270, 52, '统计', { size: 19, weight: 900, anchor: 'middle' })}
+    <g data-tab="home" role="button" tabindex="0" aria-label="返回首页">
+      <rect x="12" y="22" width="44" height="44" rx="12" fill="transparent"/>
+      ${icon('back', 24, 34, 24)}
+    </g>
+    ${t(270, 52, '统计' , { size: 19, weight: 900, anchor: 'middle' })}
     ${t(270, 108, '‹　2026年11月　›', { size: 16, weight: 800, anchor: 'middle' })}
 
     ${rect(24, 136, 492, 120, 20, COLORS.paper, COLORS.ink, 2)}
@@ -567,14 +581,87 @@ const RENDERERS: Record<string, () => string> = {
   stats: statsSvg,
 }
 
+type View = 'home' | 'record' | 'calendar' | 'stats'
+
+const VIEWS: View[] = ['home', 'record', 'calendar', 'stats']
+
+const HINTS: Record<View, string[]> = {
+  home: ['点一笔流水：浮出「编辑 / 删除」', '点右上角图标：进入统计', '底栏「资产 / 我的」是灰的（演示未包含）'],
+  record: ['点分类格：出现二级分类', '点数字键：金额预览', '「保存」：回首页，不会真记账'],
+  calendar: ['点 ‹ › ：翻到上 / 下个月', '点某天：高亮那一天', '底栏可切回首页'],
+  stats: ['点「支出 / 收入」：环图与合计联动', '点左上角返回首页'],
+}
+
+let toastTimer = 0
+
+const toast = (root: HTMLElement, text: string) => {
+  const el = root.querySelector<HTMLElement>('[data-demo-toast]')
+  if (!el) return
+  el.textContent = text
+  el.hidden = false
+  el.classList.add('is-on')
+  window.clearTimeout(toastTimer)
+  toastTimer = window.setTimeout(() => {
+    el.classList.remove('is-on')
+    el.hidden = true
+  }, 2200)
+}
+
 export function initDemo(): void {
-  document.querySelectorAll<HTMLElement>('[data-demo]').forEach((host) => {
-    const name = host.dataset.demo ?? ''
-    const render = RENDERERS[name]
-    if (!render) return
-    host.innerHTML = render()
-    MOUNTS[name]?.(host)
+  const root = document.querySelector<HTMLElement>('[data-demo-root]')
+  if (!root) return
+
+  // 四屏都挂上（隐藏的也挂），切回来状态还在
+  for (const view of VIEWS) {
+    const host = root.querySelector<HTMLElement>(`.demo-view[data-view="${view}"]`)
+    if (!host) continue
+    host.innerHTML = RENDERERS[view]()
+    MOUNTS[view](host)
+  }
+
+  const hintList = document.querySelector<HTMLElement>('[data-demo-hints]')
+  const setView = (view: View) => {
+    root.dataset.currentView = view
+    for (const v of VIEWS) {
+      const el = root.querySelector<HTMLElement>(`.demo-view[data-view="${v}"]`)
+      if (el) el.hidden = v !== view
+    }
+    if (hintList) {
+      hintList.innerHTML = HINTS[view].map((h) => `<li>${esc(h)}</li>`).join('')
+    }
+  }
+
+  const go = (key: string) => {
+    if (key === 'assets' || key === 'mine') {
+      toast(root, '演示未包含这一屏')
+      return
+    }
+    if (key === 'save') {
+      toast(root, '演示：不会写入真实账本')
+      setView('home')
+      return
+    }
+    if (VIEWS.includes(key as View)) setView(key as View)
+  }
+
+  // 点击委派：底栏、统计图标、返回、保存共用 [data-tab]
+  root.addEventListener('click', (e) => {
+    const tab = (e.target as Element).closest<Element>('[data-tab]')
+    if (tab) go(tab.getAttribute('data-tab') ?? '')
   })
+
+  // 键盘：Tab 到可点元素后 Enter / Space 等价点击（点击本身由上面的委派处理）
+  root.querySelectorAll<Element>('[data-tab]').forEach((el) => {
+    el.addEventListener('keydown', (e) => {
+      const ev = e as KeyboardEvent
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault()
+        go(el.getAttribute('data-tab') ?? '')
+      }
+    })
+  })
+
+  setView('home')
 }
 
 export { COLORS as DEMO_COLORS }

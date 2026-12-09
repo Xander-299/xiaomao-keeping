@@ -110,74 +110,72 @@
         </div>
       </section>
 
-      <!-- 交互演示（四屏 SVG） -->
+      <!-- 交互演示（一台手机，四屏共用外壳） -->
       <section id="demo" class="wrap py-8 md:py-12">
         <div class="sec-head mb-6">
           <h2 class="h2">交互演示</h2>
           <p class="small">
-            矢量界面，不是录屏 —— 点流水行、选分类、按键盘、翻月、切支出/收入都能动。真实运行效果见下面真机截图。
+            一台手机、四个屏：底栏切首页/日历，中央 + 进记一笔，右上角进统计。矢量绘制，不是录屏。
           </p>
         </div>
-        <div class="demo-grid">
-          <figure class="demo">
-            <div class="phone demo-phone" data-demo="home"></div>
-            <figcaption>首页 · 点一笔流水看操作</figcaption>
-          </figure>
-          <figure class="demo">
-            <div class="phone demo-phone" data-demo="record"></div>
-            <figcaption>记一笔 · 选「餐饮」再按键盘</figcaption>
-          </figure>
-          <figure class="demo">
-            <div class="phone demo-phone" data-demo="calendar"></div>
-            <figcaption>日历 · 左右翻月 / 点某天</figcaption>
-          </figure>
-          <figure class="demo">
-            <div class="phone demo-phone" data-demo="stats"></div>
-            <figcaption>统计 · 切支出 / 收入</figcaption>
-          </figure>
+        <div class="demo-stage">
+          <div class="phone demo-phone" data-demo-root>
+            <div class="demo-view" data-view="home"></div>
+            <div class="demo-view" data-view="record" hidden></div>
+            <div class="demo-view" data-view="calendar" hidden></div>
+            <div class="demo-view" data-view="stats" hidden></div>
+            <div class="demo-toast" data-demo-toast hidden></div>
+          </div>
+          <aside class="demo-side">
+            <p class="demo-side-title">现在可以点这里</p>
+            <ul class="demo-hints" data-demo-hints></ul>
+            <p class="micro">键盘：Tab 聚焦，Enter / 空格触发。</p>
+          </aside>
         </div>
+        <p class="demo-foot">
+          图片仅代表演示效果，实际交互以真机为准 · 示例数据，不写入真实账本 · 点底栏 / 分类 / 键盘 / 月份都能操作
+        </p>
       </section>
 
-      <!-- 实际界面 -->
-      <section id="shots" class="wrap py-8 md:py-10">
+      <!-- 实际界面（3D coverflow） -->
+      <section id="shots" class="wrap py-8 md:py-12">
         <div class="sec-head mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
           <div>
             <h2 class="h2">实际界面</h2>
             <p class="small">
-              Redmi K50 真机截图，Material 3 主题（琥珀 seed，可切五套配色）；界面元素全部代码绘制，不引第三方图库。
+              Redmi K50 真机截图，Material 3 主题（琥珀 seed，可切五套配色）。每 4 秒自动翻一张，悬停即暂停。
             </p>
           </div>
-          <p class="micro whitespace-nowrap">← 左右滑动看这 6 张 →</p>
+          <p class="micro whitespace-nowrap">点侧卡切换 · 点中间看大图</p>
         </div>
-        <div class="shots-shell">
-          <button class="shots-arrow prev" type="button" data-shots-prev aria-label="往前翻一张">‹</button>
-          <div class="shots-grid" data-shots-track tabindex="0" role="region" aria-label="应用界面截图，可左右滑动">
-          <figure >
-            <img data-shot="home" src="/shots/home-light.jpg" width="540" height="1162" alt="首页：月度支出 hero、预算条与本月流水" />
-            <figcaption class="small text-center"><b class="text-ink">首页</b> · 月支出 hero · 按天分组流水</figcaption>
-          </figure>
-          <figure >
-            <img data-shot="calendar" src="/shots/calendar-light.jpg" width="540" height="1162" alt="日历：每日收支标注与当日账单" />
-            <figcaption class="small text-center"><b class="text-ink">日历</b> · 收支标注 · 长按记账 · 左右滑翻月</figcaption>
-          </figure>
-          <figure >
-            <img data-shot="stats" src="/shots/stats-light.jpg" width="540" height="1162" alt="统计：分类占比圆环与近 6 个月趋势" />
-            <figcaption class="small text-center"><b class="text-ink">统计</b> · 分类占比圆环 · 近 6 个月趋势</figcaption>
-          </figure>
-          <figure >
-            <img data-shot="budget" src="/shots/budget-light.jpg" width="540" height="1162" alt="预算：月度预算环与剩余可消费金额" />
-            <figcaption class="small text-center"><b class="text-ink">预算</b> · 月度预算环 · 剩余可消费</figcaption>
-          </figure>
-          <figure >
-            <img data-shot="autobook" src="/shots/autobook-light.jpg" width="540" height="1162" alt="自动记账：通知监听与诊断" />
-            <figcaption class="small text-center"><b class="text-ink">自动记账</b> · 通知监听入账 · 诊断页</figcaption>
-          </figure>
-          <figure >
-            <img data-shot="chat" src="/shots/chat-light.jpg" width="540" height="1162" alt="问账本：用一句中文问账，拿口语化答案" />
-            <figcaption class="small text-center"><b class="text-ink">问一句</b> · 中文问账 · 模板回答不编数字</figcaption>
-          </figure>
+
+        <div class="deck-shell">
+          <button class="deck-arrow prev" type="button" data-deck-prev aria-label="上一张">‹</button>
+          <div class="deck" data-deck tabindex="0" role="region" aria-label="应用界面截图，可左右切换">
+            <figure class="deck-card" data-shot="home" data-label="首页 · 月支出 hero · 按天分组流水" role="button">
+              <img data-shot="home" src="/shots/home-light.jpg" width="540" height="1162" alt="首页：月度支出 hero、预算条与本月流水" />
+            </figure>
+            <figure class="deck-card" data-shot="calendar" data-label="日历 · 收支标注 · 长按记账 · 左右滑翻月" role="button">
+              <img data-shot="calendar" src="/shots/calendar-light.jpg" width="540" height="1162" alt="日历：每日收支标注与当日账单" />
+            </figure>
+            <figure class="deck-card" data-shot="stats" data-label="统计 · 分类占比圆环 · 近 6 个月趋势" role="button">
+              <img data-shot="stats" src="/shots/stats-light.jpg" width="540" height="1162" alt="统计：分类占比圆环与近 6 个月趋势" />
+            </figure>
+            <figure class="deck-card" data-shot="budget" data-label="预算 · 月度预算环 · 剩余可消费" role="button">
+              <img data-shot="budget" src="/shots/budget-light.jpg" width="540" height="1162" alt="预算：月度预算环与剩余可消费金额" />
+            </figure>
+            <figure class="deck-card" data-shot="autobook" data-label="自动记账 · 通知监听入账 · 诊断页" role="button">
+              <img data-shot="autobook" src="/shots/autobook-light.jpg" width="540" height="1162" alt="自动记账：通知监听与诊断" />
+            </figure>
+            <figure class="deck-card" data-shot="chat" data-label="问一句 · 中文问账 · 模板回答不编数字" role="button">
+              <img data-shot="chat" src="/shots/chat-light.jpg" width="540" height="1162" alt="问账本：用一句中文问账，拿口语化答案" />
+            </figure>
           </div>
-          <button class="shots-arrow next" type="button" data-shots-next aria-label="往后翻一张">›</button>
+          <button class="deck-arrow next" type="button" data-deck-next aria-label="下一张">›</button>
+        </div>
+        <div class="deck-bar">
+          <p class="deck-cap" data-deck-caption>首页 · 月支出 hero · 按天分组流水</p>
+          <div class="deck-dots" data-deck-dots></div>
         </div>
       </section>
 
@@ -263,6 +261,17 @@
         </div>
       </section>
     </main>
+
+
+    <div class="lightbox" data-lightbox hidden>
+      <div class="lightbox-panel" role="dialog" aria-modal="true" aria-label="截图大图">
+        <button class="lightbox-close" type="button" data-lb-close aria-label="关闭">×</button>
+        <button class="lightbox-arrow prev" type="button" data-lb-prev aria-label="上一张">‹</button>
+        <img data-lightbox-img data-shot="home" src="/shots/home-light.jpg" width="540" height="1162" alt="" />
+        <button class="lightbox-arrow next" type="button" data-lb-next aria-label="下一张">›</button>
+        <p class="lightbox-cap" data-lb-cap></p>
+      </div>
+    </div>
 
     <footer class="site-footer">
       <div class="wrap">
