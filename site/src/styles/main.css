@@ -415,6 +415,54 @@
     font-weight: 800;
     color: var(--ink2);
   }
+  .demo-progress {
+    margin: -4px 0 10px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink3);
+  }
+  .demo-steps li[hidden] {
+    display: none;
+  }
+  .demo-steps li.is-new {
+    animation: stepIn 0.34s cubic-bezier(0.2, 0.6, 0.2, 1) both;
+  }
+  .demo-steps li.is-done button {
+    background: var(--canvas2);
+    border-color: var(--line);
+    color: var(--ink3);
+    cursor: default;
+  }
+  .demo-steps li.is-done .n {
+    background: var(--green-tint);
+    color: var(--ink);
+  }
+  .demo-steps button:disabled {
+    cursor: default;
+  }
+  @keyframes stepIn {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  .demo-view.is-enter {
+    animation: viewIn 0.3s cubic-bezier(0.2, 0.6, 0.2, 1) both;
+  }
+  @keyframes viewIn {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.995);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
   .demo-steps {
     list-style: none;
     margin: 0 0 14px;
@@ -500,6 +548,12 @@
   .demo-toast.is-on {
     opacity: 1;
     transform: translate(-50%, 0);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .demo-steps li.is-new,
+    .demo-view.is-enter {
+      animation: none;
+    }
   }
   @media (max-width: 860px) {
     .demo-stage {

@@ -658,7 +658,17 @@ export function initDemo(): void {
     root.dataset.currentView = view
     for (const v of VIEWS) {
       const el = root.querySelector<HTMLElement>(`.demo-view[data-view="${v}"]`)
-      if (el) el.hidden = v !== view
+      if (!el) continue
+      const show = v === view
+      if (show && el.hidden) {
+        el.hidden = false
+        el.classList.remove('is-enter')
+        void el.offsetWidth
+        el.classList.add('is-enter')
+        el.addEventListener('animationend', () => el.classList.remove('is-enter'), { once: true })
+      } else {
+        el.hidden = !show
+      }
     }
   }
 
@@ -710,10 +720,32 @@ export function initDemo(): void {
     },
   ]
 
-  const markStep = (key: string) => {
-    stepsHost?.querySelectorAll<HTMLButtonElement>('button').forEach((b) => {
-      b.classList.toggle('is-on', b.dataset.step === key)
+  const progress = document.querySelector<HTMLElement>('[data-demo-progress]')
+  let stepIndex = 0
+
+  const paintSteps = (reveal = false) => {
+    if (!stepsHost) return
+    const items = [...stepsHost.querySelectorAll<HTMLLIElement>('li')]
+    items.forEach((li, i) => {
+      const done = i < stepIndex
+      const current = i === stepIndex
+      li.hidden = i > stepIndex
+      li.classList.toggle('is-done', done)
+      li.classList.toggle('is-on', current)
+      if (reveal && current) {
+        li.classList.remove('is-new')
+        void li.offsetWidth
+        li.classList.add('is-new')
+      }
+      const btn = li.querySelector('button')
+      if (btn) btn.disabled = !current
     })
+    if (progress) {
+      progress.textContent =
+        stepIndex >= STEPS.length
+          ? `${STEPS.length} / ${STEPS.length} 步 · 已完成`
+          : `第 ${stepIndex + 1} / ${STEPS.length} 步`
+    }
   }
 
   if (stepsHost) {
@@ -724,10 +756,11 @@ export function initDemo(): void {
     stepsHost.addEventListener('click', (e) => {
       const btn = (e.target as Element).closest<HTMLButtonElement>('button[data-step]')
       if (!btn) return
-      const step = STEPS.find((s) => s.key === btn.dataset.step)
-      if (!step) return
-      step.run(ctl)
-      markStep(step.key)
+      const idx = STEPS.findIndex((s) => s.key === btn.dataset.step)
+      if (idx !== stepIndex) return
+      STEPS[idx].run(ctl)
+      stepIndex = idx + 1
+      paintSteps(true)
     })
   }
 
@@ -736,9 +769,12 @@ export function initDemo(): void {
     ctl.record.reset()
     ctl.calendar.reset()
     ctl.stats.reset()
+    stepIndex = 0
     setView('home')
-    markStep('')
+    paintSteps(true)
   })
+
+  paintSteps(false)
 
   setView('home')
 }
