@@ -16,7 +16,8 @@
 [**🚀 从源码构建**](#-从源码构建) ·
 [**📖 文档索引**](#-文档索引)
 
-<!-- 网页版 = site/（Vite 多页：产品 / 工程 / 关于），产物部署在 https://xiaomao2.ccwu.cc/。
+<!-- 网页版 = site/（Vite 多页：产品 / 工程 / 关于），主站 https://xiaomao2.ccwu.cc/。
+     镜像：Cloudflare Pages https://xiaomao-site.pages.dev/（tool/deploy_pages.sh 同步）。
      GitHub Pages 已于 2026-12 关闭；旧单文件页归档在 docs/site-v1/index.html。 -->
 
 </div>
@@ -308,7 +309,7 @@ flutter build apk --release --target-platform android-arm,android-arm64,android-
 |---|---|
 | [`README.md`](README.md) | 本文件：功能地图 / 项目结构 / 技术选型 / 数据边界 |
 | [Releases](https://github.com/Xander-299/xiaomao-keeping/releases) | **每个版本的 APK 与更新说明**（`docs/release-notes-vX.md` 随发布归档） |
-| [`site/`](site/index.html) | 项目落地页（Vite 多页：产品 / 工程 / 关于；自托管 `xiaomao2.ccwu.cc`） |
+| [`site/`](site/index.html) | 项目落地页（Vite 多页：产品 / 工程 / 关于；主站 `xiaomao2.ccwu.cc`，镜像 `xiaomao-site.pages.dev`） |
 | [`tool/README.md`](tool/README.md) | `tool/` 下每个脚本的用途与适用条件 |
 | [`scripts/performance/`](scripts/performance/) | 性能基准脚本 |
 | [`server/`](server/README.md) | 云同步服务端源码（**已接入 App，可自托管**） |
