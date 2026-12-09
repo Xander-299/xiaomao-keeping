@@ -536,11 +536,13 @@
     pointer-events: none;
   }
   .demo-foot {
-    margin: 18px auto 0;
+    margin: 10px auto 0;
     max-width: 720px;
     text-align: center;
-    font-size: 12px;
-    color: var(--ink);
+    font-size: 10.5px;
+    line-height: 1.5;
+    color: var(--ink2);
+    opacity: 0.85;
   }
   .demo-toast {
     position: absolute;
@@ -1022,7 +1024,7 @@
     font-size: 13.5px;
   }
   .demo-foot {
-    font-size: 13.5px;
+    font-size: 11px;
   }
   .demo-toast {
     font-size: 13.5px;
