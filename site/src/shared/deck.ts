@@ -44,7 +44,7 @@ export function initDeck(): void {
     const mobile = width < 640
     const visible = mobile ? 1 : 2
     const vw = document.documentElement.clientWidth
-    const cardWidth = mobile ? Math.min(vw * 0.78, width) : 240
+    const cardWidth = mobile ? Math.min(vw * 0.74, width) : 240
     const step = mobile ? cardWidth * 0.82 : 236
     const depth = mobile ? 90 : 120
     const angle = mobile ? 20 : 22

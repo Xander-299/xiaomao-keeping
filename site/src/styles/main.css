@@ -5,8 +5,8 @@
 /* ── 设计令牌：与 lib/core/theme/palette.dart 同源 ───────────────────── */
 :root {
   --ink: #2a2a35;
-  --ink2: #6c6c7c;
-  --ink3: #6e6e7d;
+  --ink2: #5a5a68;
+  --ink3: #545464;
   --paper: #ffffff;
   --canvas: #fff7ea;
   --canvas2: #fffcf6;
@@ -678,8 +678,8 @@
   }
   @media (max-width: 639px) {
     .deck-card {
-      width: 78vw;
-      margin-left: -39vw;
+      width: 74vw;
+      margin-left: -37vw;
     }
   }
   .deck-arrow {
@@ -710,7 +710,15 @@
   }
   @media (max-width: 639px) {
     .deck-arrow {
-      display: none;
+      width: 36px;
+      height: 36px;
+      top: 45%;
+    }
+    .deck-arrow.prev {
+      left: 0;
+    }
+    .deck-arrow.next {
+      right: 0;
     }
   }
   .deck-bar {
