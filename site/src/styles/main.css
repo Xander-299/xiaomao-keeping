@@ -89,7 +89,10 @@
   h1,
   h2,
   h3,
-  h4 {
+  h4,
+  h5,
+  h6 {
+    color: var(--ink);
     letter-spacing: -0.01em;
     font-weight: 900;
   }
@@ -146,18 +149,18 @@
   .lede {
     font-size: 16.5px;
     line-height: 1.75;
-    color: var(--ink2);
+    color: var(--ink);
     margin: 0 0 22px;
     max-width: 38em;
   }
   .small {
     font-size: 13.5px;
-    color: var(--ink2);
+    color: var(--ink);
   }
   .micro {
     font-size: 12.5px;
     font-weight: 500;
-    color: var(--ink2);
+    color: var(--ink);
   }
 
   /* 琥珀高亮：只压字底线，不整块涂 */
@@ -219,7 +222,7 @@
     font-weight: 700;
   }
   .nav a {
-    color: var(--ink2);
+    color: var(--ink);
   }
   .nav a:hover {
     color: var(--ink);
@@ -319,7 +322,7 @@
     flex-wrap: wrap;
     gap: 8px;
     font-size: 12.5px;
-    color: var(--ink2);
+    color: var(--ink);
     font-weight: 700;
   }
   .facts span {
@@ -345,7 +348,7 @@
   .card p {
     margin: 0;
     font-size: 13px;
-    color: var(--ink2);
+    color: var(--ink);
     line-height: 1.6;
   }
   .chip {
@@ -414,13 +417,13 @@
     margin: 0 0 10px;
     font-size: 13px;
     font-weight: 800;
-    color: var(--ink2);
+    color: var(--ink);
   }
   .demo-progress {
     margin: -4px 0 10px;
     font-size: 12.5px;
     font-weight: 700;
-    color: var(--ink2);
+    color: var(--ink);
   }
   .demo-steps li[hidden] {
     display: none;
@@ -431,7 +434,7 @@
   .demo-steps li.is-done button {
     background: var(--canvas2);
     border-color: var(--line);
-    color: var(--ink3);
+    color: var(--ink);
     cursor: default;
   }
   .demo-steps li.is-done .n {
@@ -527,7 +530,7 @@
     max-width: 720px;
     text-align: center;
     font-size: 12px;
-    color: var(--ink3);
+    color: var(--ink);
   }
   .demo-toast {
     position: absolute;
@@ -855,7 +858,7 @@
   }
   .phone-cap {
     font-size: 12px;
-    color: var(--ink2);
+    color: var(--ink);
     font-weight: 700;
     text-align: center;
   }
@@ -890,7 +893,7 @@
     padding: 26px 0 40px;
     margin-top: 40px;
     font-size: 13px;
-    color: var(--ink2);
+    color: var(--ink);
   }
   .site-footer .wrap {
     display: flex;
