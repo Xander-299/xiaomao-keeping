@@ -5,8 +5,8 @@
 /* ── 设计令牌：与 lib/core/theme/palette.dart 同源 ───────────────────── */
 :root {
   --ink: #2a2a35;
-  --ink2: #4d4d5c;
-  --ink3: #474756;
+  --ink2: #6b4a26;
+  --ink3: #7a5a33;
   --paper: #ffffff;
   --canvas: #fff7ea;
   --canvas2: #fffcf6;
