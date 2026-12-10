@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <title>工程 · 小耄记账</title>
+    <meta name="description" content="小耄记账的工程细节：drift schema v9 与三次迁移、同步冲突、四闸门 CI 与打 tag 即发版的 CD、真实踩坑与调试。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="工程 · 小耄记账" />
+    <meta property="og:image" content="/og.png" />
+    <meta name="theme-color" content="#FFF7EA" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#14120E" media="(prefers-color-scheme: dark)" />
+    <script>
+      try {
+        var t = localStorage.getItem('xm-site-theme')
+        var d = window.matchMedia('(prefers-color-scheme: dark)').matches
+        document.documentElement.setAttribute(
+          'data-theme',
+          t === 'dark' || t === 'light' ? t : d ? 'dark' : 'light',
+        )
+      } catch (e) {}
+    </script>
+    <script type="module" src="/src/pages/engineering.ts"></script>
+  </head>
+  <body>
+    <svg width="0" height="0" aria-hidden="true" focusable="false" class="absolute">
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+    </svg>
+
+    <header class="site-header">
+      <div class="wrap">
+        <a class="logo" href="/">
+          <img class="mark" src="/favicon-32.png" alt="" width="30" height="30" />
+          小耄记账
+        </a>
+        <nav class="nav" aria-label="主导航">
+          <a href="/" data-nav="product">产品</a>
+          <a href="/engineering" data-nav="engineering">工程</a>
+          <a href="/about" data-nav="about">关于</a>
+          <a class="optional" href="https://github.com/Xander-299/xiaomao-keeping">GitHub</a>
+          <button id="theme-toggle" class="icon-btn" type="button" aria-label="切到深色主题">
+            <svg class="t-moon" aria-hidden="true"><use href="#i-moon" /></svg>
+            <svg class="t-sun" aria-hidden="true"><use href="#i-sun" /></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section class="pt-12 pb-6 md:pt-16">
+        <p class="eyebrow">工程 · 可复算的证据</p>
+        <h1 class="display mt-4">一个记账 App 的<span class="hl">数据层与发布链</span></h1>
+        <p class="lede">
+          下面每一节都对应仓库里可查的代码、测试或流水线；数字由构建脚本从仓库统计，页面底部标注统计时的 commit。
+        </p>
+        <div class="stats grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="stat"><b data-stat="dartFiles">212</b><span>Dart 源文件</span></div>
+          <div class="stat"><b><span data-stat="dartLinesK">42.1</span>k</b><span>Dart 行数（不含生成物）</span></div>
+          <div class="stat"><b data-stat="testCases">1050</b><span>测试用例声明</span></div>
+          <div class="stat"><b data-stat="tags">43</b><span>版本 tag</span></div>
+        </div>
+      </section>
+
+      <section class="py-10 md:py-12">
+        <div class="sec-head mb-6">
+          <h2 class="h2">架构与数据流</h2>
+          <p class="small">分层是约束，不是装饰：core 不依赖任何 feature，feature 之间不互相 import。</p>
+        </div>
+        <div class="panel card p-4 md:p-6">
+          <svg viewBox="0 0 900 430" role="img" aria-label="分层架构：输入经 presentation、application 解析后由 data 层写入本机 SQLite；云同步可选，冲突落 sync_conflicts；core 是底座，不依赖任何 feature。">
+            <style>
+              .bx { fill: var(--paper); stroke: var(--ink); stroke-width: 2.5; }
+              .base { fill: var(--brand-tint); stroke: var(--ink); stroke-width: 2.5; }
+              .pill { fill: var(--canvas2); stroke: var(--ink); stroke-width: 2; }
+              .lb { fill: var(--ink); font: 800 13px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+              .sm { fill: var(--ink2); font: 500 11.5px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+              .ar { fill: none; stroke: var(--ink); stroke-width: 2; marker-end: url(#ah); }
+              .tag { fill: var(--brand-tint); stroke: var(--ink); stroke-width: 2; }
+              .tg { fill: var(--brand-ink); font: 800 11px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+            </style>
+            <defs>
+              <marker id="ah" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                <path d="M0 0 L7 3.5 L0 7 z" fill="var(--ink)" />
+              </marker>
+            </defs>
+            <!-- 输入 -->
+            <rect class="pill" x="20" y="14" width="560" height="42" rx="21" />
+            <text class="lb" x="40" y="41">输入</text>
+            <text class="sm" x="88" y="41">表达式键盘 · 账单文件 · 支付通知 · 截图 OCR</text>
+            <!-- 三层 -->
+            <rect class="bx" x="20" y="76" width="560" height="60" rx="12" />
+            <text class="lb" x="40" y="103">presentation</text>
+            <text class="sm" x="40" y="122">页面 / 弹层 / 自绘键盘 · 只读 state，不碰 SQL</text>
+
+            <rect class="bx" x="20" y="164" width="560" height="60" rx="12" />
+            <text class="lb" x="40" y="191">application</text>
+            <text class="sm" x="40" y="210">Riverpod notifier · 解析 / 校验 / 事务编排</text>
+
+            <rect class="bx" x="20" y="252" width="560" height="60" rx="12" />
+            <text class="lb" x="40" y="279">data</text>
+            <text class="sm" x="40" y="298">6 个 repository · drift DAO · 指纹幂等 · 同步客户端</text>
+
+            <!-- 底座 -->
+            <rect class="base" x="20" y="340" width="560" height="56" rx="12" />
+            <text class="lb" x="40" y="365">core</text>
+            <text class="sm" x="40" y="383">schema / 迁移 / 指纹 / 金额整数分 / 主题令牌</text>
+
+            <!-- 本机与云 -->
+            <rect class="bx" x="640" y="252" width="240" height="60" rx="12" />
+            <text class="lb" x="660" y="279">本机 SQLite</text>
+            <text class="sm" x="660" y="298">唯一真源 · 离线可用</text>
+
+            <rect class="bx" x="640" y="340" width="240" height="56" rx="12" />
+            <text class="lb" x="660" y="365">自托管同步</text>
+            <text class="sm" x="660" y="383">可选 · 冲突落 sync_conflicts</text>
+
+            <!-- 箭头 -->
+            <path class="ar" d="M300 56 L300 76" />
+            <path class="ar" d="M300 136 L300 164" />
+            <path class="ar" d="M300 224 L300 252" />
+            <path class="ar" d="M580 282 L640 282" />
+            <path class="ar" d="M760 312 L760 340" marker-start="url(#ah)" />
+
+            <!-- 流程标签 -->
+            <rect class="tag" x="322" y="140" width="118" height="24" rx="12" />
+            <text class="tg" x="334" y="156">解析 → 校验</text>
+            <rect class="tag" x="322" y="228" width="132" height="24" rx="12" />
+            <text class="tg" x="334" y="244">整数分 · 单事务</text>
+          </svg>
+          <p class="micro mt-3">示意图 · 真正的依赖方向由 `import` 规则保证，越层会编译失败。</p>
+        </div>
+      </section>
+
+      <section class="py-10 md:py-12">
+        <div class="sec-head mb-6">
+          <h2 class="h2">数据层与三次迁移</h2>
+          <p class="small">schema 从 v1 走到 v9；改结构的地方都配了迁移测试，升级不重建表、不丢既有行。</p>
+        </div>
+        <ul class="pts grid gap-3">
+          <li class="flex gap-3">
+            <span class="idx">v5</span>
+            <div>
+              <h4>指纹改成 (book_id, fingerprint)</h4>
+              <p>同一张账单导入两个账本不再互相顶掉；只替换索引，不重建表、不改既有行。</p>
+            </div>
+          </li>
+          <li class="flex gap-3">
+            <span class="idx">v7</span>
+            <div>
+              <h4>预算唯一索引拆成「总预算 / 分类预算」两条</h4>
+              <p>预算加了 <code class="inl">category_id</code>；一个账本每月一条总预算，分类预算各自一条。</p>
+            </div>
+          </li>
+          <li class="flex gap-3">
+            <span class="idx">v9</span>
+            <div>
+              <h4>重建 recurring_rules，绕开改不了的 CHECK</h4>
+              <p>
+                SQLite 不能改 <code class="inl">CHECK (cadence IN …)</code>，只能 RENAME → 建新表 → 按列名交集搬数据 → 重建索引；
+                v9 块必须排在 v8 之后（从 v7 升上来时先建表、再加列）。
+              </p>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <section class="py-10 md:py-12">
+        <div class="sec-head mb-6">
+          <h2 class="h2">发布流水线</h2>
+          <p class="small">四道门禁 + 打 tag 即发版；签名指纹在流水线里现场比对，注入错 keystore 会直接失败。</p>
+        </div>
+        <ul class="pts grid gap-3">
+          <li class="flex gap-3"><span class="idx">1</span><div><h4>analyze · 生成物同步</h4><p>build_runner 产物必须与提交一致，否则 diff 不为空 → 红；再跑 <code class="inl">flutter analyze</code>。</p></div></li>
+          <li class="flex gap-3"><span class="idx">2</span><div><h4>test</h4><p>1128 例；本机必须 <code class="inl">--concurrency=1</code>，否则低内存机器会 OOM。</p></div></li>
+          <li class="flex gap-3"><span class="idx">3</span><div><h4>build apk (debug)</h4><p>证明 Gradle / Manifest / Kotlin / ML Kit 依赖链没断——analyze 和 test 证明不了。</p></div></li>
+          <li class="flex gap-3"><span class="idx">4</span><div><h4>release · 插件与版本物检</h4><p>release 构建后跑预检脚本：插件注册表、native 库、版本号、签名指纹逐项核对。</p></div></li>
+        </ul>
+        <pre class="mt-4"><span class="c"># 发版只有三步，剩下全自动</span>
+git tag -a v0.8.26 -m "v0.8.26" && git push origin v0.8.26
+<span class="c"># guard → build（三 ABI + 预检）→ publish（Release 5 资产）→ 失败自动开 issue</span></pre>
+      </section>
+
+      <section class="py-10 md:py-12">
+        <div class="sec-head mb-6">
+          <h2 class="h2">踩坑与调试</h2>
+          <p class="small">每条都写成「现象 → 根因 → 判据」，因为下次可能还会踩。</p>
+        </div>
+        <div class="grid gap-3">
+          <details class="card">
+            <summary class="cursor-pointer text-[15px] font-extrabold">键盘弹起后输入框被重建，键盘弹一下就回去</summary>
+            <p class="mt-2">
+              现象：点备注框，输入法弹起后立刻缩回。根因：<code class="inl">LayoutBuilder</code> 用被输入法压矮的高度判断「撑满 / 滚动」，
+              切分支重建了 TextField。判据：布局分支的判据要加上 <code class="inl">viewInsets.bottom</code>，把「键盘占掉的高度」还原回去。
+            </p>
+          </details>
+          <details class="card">
+            <summary class="cursor-pointer text-[15px] font-extrabold">同一个 GlobalKey 挂到 PageView 的两页上</summary>
+            <p class="mt-2">
+              现象：<code class="inl">Duplicate GlobalKey</code> 断言，第二页整棵子树被丢弃。根因：PageView 会同时构建相邻页，
+              两页各挂同一个锚点 key。判据：任何全局 key / LayerLink 先问「会不会同时存在两份」，只给当前可见的那份挂。
+            </p>
+          </details>
+          <details class="card">
+            <summary class="cursor-pointer text-[15px] font-extrabold">R8 打开后 ML Kit 端上识别必崩</summary>
+            <p class="mt-2">
+              现象：release 包选图成功，OCR 抛 <code class="inl">NullPointerException</code>（栈里是混淆后的 ML Kit 内部类）；debug 包正常。
+              根因：混淆裁掉了 ML Kit 依赖的反射入口。处置：release 显式关闭 minify/shrink（包 61.6 → 64.6 MB），要瘦身得先加 keep 规则并重新真机验证。
+            </p>
+          </details>
+        </div>
+      </section>
+
+      <section class="py-10 md:py-12">
+        <div class="sec-head mb-6">
+          <h2 class="h2">从源码跑起来</h2>
+          <p class="small">Flutter 3.47.2 / Dart 3.13.2；依赖锁死（drift 2.31.0、sqlite3 2.9.4、jni_flutter 1.0.1），别顺手升。</p>
+        </div>
+        <pre><span class="c"># 1) 拉代码</span>
+git clone https://github.com/Xander-299/xiaomao-keeping.git
+cd xiaomao-keeping
+
+<span class="c"># 2) 依赖 + 生成 drift 代码（改了表结构才需要重跑）</span>
+flutter pub get
+dart run build_runner build --delete-conflicting-outputs
+
+<span class="c"># 3) 门禁（与本机口径一致：测试必须单并发）</span>
+flutter analyze
+flutter test --concurrency=1
+
+<span class="c"># 4) 出包</span>
+flutter build apk --release --split-per-abi --no-pub
+python3 tool/release_preflight.py</pre>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <strong class="text-ink">小耄记账</strong>
+        <span>· 工程 · 统计于 <code class="inl" data-stat="commit">3b5313f</code> · <span data-stat="date">2026-12-09</span></span>
+        <span class="sp">
+          <a href="https://github.com/Xander-299/xiaomao-keeping">GitHub</a> ·
+          <a href="/">产品</a> ·
+          <a href="/about">关于</a>
+        </span>
+      </div>
+    </footer>
+  </body>
+</html>

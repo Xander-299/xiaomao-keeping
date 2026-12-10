@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <title>关于 · 小耄记账</title>
+    <meta name="description" content="小耄记账：单人从零重写的本地优先记账 App。项目背景、技术取舍与联系方式。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="关于 · 小耄记账" />
+    <meta property="og:image" content="/og.png" />
+    <meta name="theme-color" content="#FFF7EA" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#14120E" media="(prefers-color-scheme: dark)" />
+    <script>
+      try {
+        var t = localStorage.getItem('xm-site-theme')
+        var d = window.matchMedia('(prefers-color-scheme: dark)').matches
+        document.documentElement.setAttribute(
+          'data-theme',
+          t === 'dark' || t === 'light' ? t : d ? 'dark' : 'light',
+        )
+      } catch (e) {}
+    </script>
+    <script type="module" src="/src/pages/about.ts"></script>
+  </head>
+  <body>
+    <svg width="0" height="0" aria-hidden="true" focusable="false" class="absolute">
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+      <symbol id="i-github" viewBox="0 0 24 24"><path d="M12 2.5a9.5 9.5 0 0 0-3 18.5c.5.1.7-.2.7-.5v-1.8c-2.6.6-3.2-1.1-3.2-1.1-.4-1-1-1.3-1-1.3-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.8.8.1-.6.3-1.1.6-1.3-2.1-.2-4.3-1-4.3-4.6 0-1 .4-1.9 1-2.5-.1-.3-.4-1.3.1-2.6 0 0 .8-.3 2.6 1a9 9 0 0 1 4.7 0c1.8-1.3 2.6-1 2.6-1 .5 1.3.2 2.3.1 2.6.6.6 1 1.5 1 2.5 0 3.6-2.2 4.4-4.3 4.6.3.3.6.9.6 1.8v2.7c0 .3.2.6.7.5A9.5 9.5 0 0 0 12 2.5z"/></symbol>
+      <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/></symbol>
+    </svg>
+
+    <header class="site-header">
+      <div class="wrap">
+        <a class="logo" href="/">
+          <img class="mark" src="/favicon-32.png" alt="" width="30" height="30" />
+          小耄记账
+        </a>
+        <nav class="nav" aria-label="主导航">
+          <a href="/" data-nav="product">产品</a>
+          <a href="/engineering" data-nav="engineering">工程</a>
+          <a href="/about" data-nav="about">关于</a>
+          <a class="optional" href="https://github.com/Xander-299/xiaomao-keeping">GitHub</a>
+          <button id="theme-toggle" class="icon-btn" type="button" aria-label="切到深色主题">
+            <svg class="t-moon" aria-hidden="true"><use href="#i-moon" /></svg>
+            <svg class="t-sun" aria-hidden="true"><use href="#i-sun" /></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section class="pt-12 pb-4 md:pt-16">
+        <p class="eyebrow">关于</p>
+        <h1 class="display mt-4">一个人、一个账本、<span class="hl">从零重写</span></h1>
+        <p class="lede">
+          小耄记账由一位独立开发者维护：2026 年 9 月起，用 Flutter 把原来的 uni-app 版本完整重写，
+          目标很简单——账本默认只存在手机里，不需要账号也能用。
+        </p>
+      </section>
+
+      <section class="grid items-start gap-5 py-8 md:grid-cols-[1.15fr_.85fr]">
+        <div class="card p-6">
+          <h2 class="h3">为什么重写</h2>
+          <p class="mt-2 text-[14.5px] text-ink2">
+            旧版是 WebView 套壳，滚动与记账手感始终不像原生，数据层也没有真正的迁移与约束。
+            Flutter 重写换来了三件事：SQLite + drift 的强约束数据层、可写测试的纯 Dart 业务逻辑、
+            以及端上离线 OCR 与通知监听这类「必须接近系统」的能力。
+          </p>
+          <h2 class="h3 mt-6">做法上守住的几条</h2>
+          <ul class="mt-2 grid gap-2 text-[14px] text-ink2">
+            <li>· 默认离线：release 包连 <code class="inl">INTERNET</code> 权限都不申请，云同步是可选项。</li>
+            <li>· 数据可带走：流水 CSV / 备份 JSON 走系统文件选择器导出，不经过任何服务器。</li>
+            <li>· 能验证才写进文档：每条结论都落到测试、日志或真机截图，不写「理论上支持」。</li>
+          </ul>
+        </div>
+        <div class="grid gap-4">
+          <div class="card p-5">
+            <h2 class="h3">时间线</h2>
+            <ol class="mt-3 grid gap-2 text-[13.5px] text-ink2">
+              <li><b class="text-ink">2026-09</b> · 立项，Flutter 骨架与数据层</li>
+              <li><b class="text-ink">2026-10</b> · 卡通视觉改版、端上 OCR、自动记账</li>
+              <li><b class="text-ink">2026-11</b> · 云同步与账号、周期账单、深色模式</li>
+              <li><b class="text-ink">2026-12</b> · 记一笔 v2、新手导览、v0.8.26</li>
+            </ol>
+          </div>
+          <div class="card p-5">
+            <h2 class="h3">联系</h2>
+            <p class="small mt-2">项目开源在 GitHub；问题与建议走 Issue。</p>
+            <div class="mt-3 grid gap-2">
+              <a class="btn ghost justify-start" href="https://github.com/Xander-299/xiaomao-keeping">
+                <svg aria-hidden="true"><use href="#i-github" /></svg> github.com/Xander-299
+              </a>
+              <a class="btn ghost justify-start" href="mailto:x299cy@163.com">
+                <svg aria-hidden="true"><use href="#i-mail" /></svg> x299cy@163.com
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="py-8 md:py-10">
+        <div class="sec-head mb-5">
+          <h2 class="h2">技术栈</h2>
+          <p class="small">选型以「能自己把控、少一层依赖」为准，版本刻意锁死。</p>
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div class="card"><h3>Flutter 3.47 / Dart 3.13</h3><p>单代码库出 Android 包；界面全部自绘，不引第三方图库。</p></div>
+          <div class="card"><h3>drift 2.31 + SQLite</h3><p>schema v9，迁移有测试；金额全程整数分，入账带指纹幂等。</p></div>
+          <div class="card"><h3>Riverpod 3 / go_router 18</h3><p>状态以 provider 为单位；壳路由 + 全屏页，页面内跳转不依赖全局路由。</p></div>
+          <div class="card"><h3>Kotlin 原生通道</h3><p>通知监听、图片选择、OCR 通道走 MethodChannel，零新增 pub 依赖。</p></div>
+          <div class="card"><h3>ML Kit 中文 OCR</h3><p>bundled 模型、离线识别；release 关 R8 以保住反射入口。</p></div>
+          <div class="card"><h3>GitHub Actions</h3><p>四闸门 CI + 打 tag 即发版的 CD；失败自动开 issue。</p></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <strong class="text-ink">小耄记账</strong>
+        <span>· 版本 <span data-version>0.8.26</span> · © <span data-year>2026</span></span>
+        <span class="sp">
+          <a href="https://github.com/Xander-299/xiaomao-keeping">GitHub</a> ·
+          <a href="/">产品</a> ·
+          <a href="/engineering">工程</a>
+        </span>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -135,3 +135,34 @@ jobs:
           python3 tool/release_preflight.py \
             --apk build/app/outputs/flutter-apk/app-release.apk \
             --skip-signature
+
+  # ── 站点（site/，Vite 多页）────────────────────────────────────────────
+  # 站点和 App 是两套构建：Flutter 的四个 job 都不会碰 site/，
+  # 页面改坏了只有这个 job 会红。数字由 tool/site_stats.mjs 现算，
+  # 所以 checkout 要带全历史与 tag（fetch-depth: 0）。
+  site:
+    name: site · 构建与自检
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Install
+        working-directory: site
+        run: npm ci
+
+      - name: Build（统计注入 + 类型检查 + 打包）
+        working-directory: site
+        run: npm run build
+
+      - name: Check（链接 / 图片 / 导航 / 包体）
+        run: node tool/check_site.mjs site/dist

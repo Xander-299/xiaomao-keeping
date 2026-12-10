@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>小耄记账 · 账本默认只存在手机里的 Android 记账 App</title>
+    <meta
+      name="description"
+      content="小耄记账：Flutter + drift 的本地优先记账 App。不登录也能用，云同步可选自托管；端上 OCR、自动记账、周期账单全部在本地完成。"
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="小耄记账 · 账本默认留在自己手机里" />
+    <meta
+      property="og:description"
+      content="Flutter + drift 的个人记账 App：默认离线可用、无广告、无埋点；1128 个测试、43 个版本。"
+    />
+    <meta property="og:image" content="/og.png" />
+    <meta name="theme-color" content="#FFF7EA" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#14120E" media="(prefers-color-scheme: dark)" />
+    <script>
+      try {
+        var t = localStorage.getItem('xm-site-theme')
+        var d = window.matchMedia('(prefers-color-scheme: dark)').matches
+        document.documentElement.setAttribute(
+          'data-theme',
+          t === 'dark' || t === 'light' ? t : d ? 'dark' : 'light',
+        )
+      } catch (e) {}
+    </script>
+    <script type="module" src="/src/pages/product.ts"></script>
+  </head>
+  <body>
+    <!-- 图标（内联 SVG，零请求） -->
+    <svg width="0" height="0" aria-hidden="true" focusable="false" class="absolute">
+      <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H18a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H6.5A1.5 1.5 0 0 1 5 18.5z"/><path d="M9 3v16"/><path d="M12.5 7.5h4"/></symbol>
+      <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M10.5 10h.01M14 10h.01M17.5 10h.01M8 14h8"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+      <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M8 3.5v3M16 3.5v3"/><path d="M8 13.5h.01M12 13.5h.01M16 13.5h.01M8 17h.01M12 17h.01"/></symbol>
+      <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4"/><path d="M4 20h16"/><rect x="7" y="12" width="3.2" height="5" rx="1"/><rect x="12" y="8.5" width="3.2" height="8.5" rx="1"/><rect x="17" y="5.5" width="3.2" height="11.5" rx="1"/></symbol>
+      <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v10"/><path d="M8 10.5l4 4 4-4"/><path d="M4.5 19.5h15"/></symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24"><path d="M7 10a5 5 0 0 1 10 0c0 4 1.5 5.5 2 6H5c.5-.5 2-2 2-6z"/><path d="M10 19a2 2 0 0 0 4 0"/></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M4 7.5A1.5 1.5 0 0 1 5.5 6H10l2 2.5h6.5A1.5 1.5 0 0 1 20 10v7.5A1.5 1.5 0 0 1 18.5 19h-13A1.5 1.5 0 0 1 4 17.5z"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+    </svg>
+
+    <header class="site-header">
+      <div class="wrap">
+        <a class="logo" href="/">
+          <img class="mark" src="/favicon-32.png" alt="" width="30" height="30" />
+          小耄记账
+        </a>
+        <nav class="nav" aria-label="主导航">
+          <a href="/" data-nav="product">产品</a>
+          <a href="/engineering" data-nav="engineering">工程</a>
+          <a href="/about" data-nav="about">关于</a>
+          <a class="optional" href="https://github.com/Xander-299/xiaomao-keeping">GitHub</a>
+          <button id="theme-toggle" class="icon-btn" type="button" aria-label="切到深色主题">
+            <svg class="t-moon" aria-hidden="true"><use href="#i-moon" /></svg>
+            <svg class="t-sun" aria-hidden="true"><use href="#i-sun" /></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <!-- Hero -->
+      <section class="wrap">
+        <div class="hero grid items-center gap-10 pb-6 pt-12 md:grid-cols-[1.2fr_.8fr] md:gap-12 md:pb-8 md:pt-16">
+          <div>
+            <p class="eyebrow">
+              <svg aria-hidden="true"><use href="#i-shield" /></svg>
+              本地优先 · Flutter + drift · Android
+            </p>
+            <h1 class="display">账本默认留在<span class="hl">自己手机里</span></h1>
+            <ul class="hero-points">
+              <li><b>本地优先</b><span>不登录也能用，账本默认只存在手机里。</span></li>
+              <li><b>云同步可选</b><span>自托管，注销即云端删除。</span></li>
+              <li><b>端上处理</b><span>账单解析、OCR、通知监听记账全部本地完成。</span></li>
+            </ul>
+            <div class="cta mb-5 flex flex-wrap gap-3">
+              <a class="btn" href="#download" aria-label="跳到下载区，按手机架构选择版本">
+                <svg aria-hidden="true"><use href="#i-download" /></svg>
+                下载 APK
+              </a>
+              <span class="micro self-center">3 个架构 · 跳到下方按手机选版本</span>
+            </div>
+            <p class="facts">
+              <span>17 个功能模块</span>
+              <span>schema v9</span>
+              <span><b data-stat="testFiles">122</b> 个测试文件</span>
+              <span><b data-stat="tags">43</b> 个版本</span>
+            </p>
+          </div>
+          <figure class="phone-wrap m-0 flex flex-col items-center gap-2.5">
+            <div class="phone">
+              <img
+                data-shot="home"
+                src="/shots/home-light.jpg"
+                width="540"
+                height="1162"
+                alt="小耄记账首页：月支出、预算条与按天分组的流水"
+              />
+            </div>
+            <figcaption class="phone-cap">真机截图 · 深浅两套随主题切换</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- 交互演示（一台手机，四屏共用外壳） -->
+      <section id="demo" class="wrap py-8 md:py-12">
+        <div class="sec-head mb-5">
+          <h2 class="h2">交互演示</h2>
+        </div>
+        <div class="demo-stage">
+          <div class="demo-main">
+            <div class="phone demo-phone" data-demo-root>
+              <div class="demo-view" data-view="home"></div>
+              <div class="demo-view" data-view="record" hidden></div>
+              <div class="demo-view" data-view="calendar" hidden></div>
+              <div class="demo-view" data-view="stats" hidden></div>
+            </div>
+            <div class="demo-toast" data-demo-toast hidden></div>
+          </div>
+          <aside class="demo-side">
+            <p class="demo-side-title">按步骤看效果</p>
+            <p class="demo-progress" data-demo-progress>第 1 / 6 步</p>
+            <ol class="demo-steps" data-demo-steps></ol>
+            <button class="btn ghost demo-reset" type="button" data-demo-reset>重来</button>
+          </aside>
+        </div>
+        <p class="demo-foot">图片仅代表演示效果，实际交互以真机为准</p>
+      </section>
+
+      <!-- 实际界面（3D coverflow） -->
+      <section id="shots" class="wrap py-8 md:py-12">
+        <div class="sec-head mb-5">
+          <h2 class="h2">实际界面</h2>
+        </div>
+
+        <div class="deck-shell">
+          <button class="deck-arrow prev" type="button" data-deck-prev aria-label="上一张">‹</button>
+          <div class="deck" data-deck tabindex="0" role="region" aria-label="应用界面截图，可左右切换">
+            <figure class="deck-card" data-shot="home" data-label="首页 · 月支出 hero · 按天分组流水" role="button">
+              <img data-shot="home" src="/shots/home-light.jpg" width="540" height="1162" alt="首页：月度支出 hero、预算条与本月流水" />
+            </figure>
+            <figure class="deck-card" data-shot="calendar" data-label="日历 · 收支标注 · 长按记账 · 左右滑翻月" role="button">
+              <img data-shot="calendar" src="/shots/calendar-light.jpg" width="540" height="1162" alt="日历：每日收支标注与当日账单" />
+            </figure>
+            <figure class="deck-card" data-shot="stats" data-label="统计 · 分类占比圆环 · 近 6 个月趋势" role="button">
+              <img data-shot="stats" src="/shots/stats-light.jpg" width="540" height="1162" alt="统计：分类占比圆环与近 6 个月趋势" />
+            </figure>
+            <figure class="deck-card" data-shot="budget" data-label="预算 · 月度预算环 · 剩余可消费" role="button">
+              <img data-shot="budget" src="/shots/budget-light.jpg" width="540" height="1162" alt="预算：月度预算环与剩余可消费金额" />
+            </figure>
+            <figure class="deck-card" data-shot="autobook" data-label="自动记账 · 通知监听入账 · 诊断页" role="button">
+              <img data-shot="autobook" src="/shots/autobook-light.jpg" width="540" height="1162" alt="自动记账：通知监听与诊断" />
+            </figure>
+            <figure class="deck-card" data-shot="chat" data-label="问一句 · 中文问账 · 模板回答不编数字" role="button">
+              <img data-shot="chat" src="/shots/chat-light.jpg" width="540" height="1162" alt="问账本：用一句中文问账，拿口语化答案" />
+            </figure>
+          </div>
+          <button class="deck-arrow next" type="button" data-deck-next aria-label="下一张">›</button>
+        </div>
+        <div class="deck-bar">
+          <p class="deck-cap" data-deck-caption>首页 · 月支出 hero · 按天分组流水</p>
+          <div class="deck-dots" data-deck-dots></div>
+        </div>
+      </section>
+
+      <!-- 功能地图 -->
+      <section id="features" class="wrap py-8 md:py-12">
+        <div class="sec-head mb-5">
+          <h2 class="h2">功能地图</h2>
+        </div>
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <article class="card">
+            <span class="chip c-brand bg-brand-tint"><svg class="text-ink" aria-hidden="true"><use href="#i-book" /></svg></span>
+            <h3>首页流水</h3>
+            <p>按天分组、月份切换、月度收支 hero、预算卡；左滑出删除，删除前二次确认。</p>
+          </article>
+          <article class="card">
+            <span class="chip c-green bg-green-tint"><svg class="text-ink" aria-hidden="true"><use href="#i-keyboard" /></svg></span>
+            <h3>记一笔</h3>
+            <p>自绘表达式键盘（四则 + 括号）、分类宫格、日期与账户选择；主按钮吸底随键盘走。</p>
+          </article>
+          <article class="card">
+            <span class="chip c-blue bg-blue-tint"><svg class="text-ink" aria-hidden="true"><use href="#i-search" /></svg></span>
+            <h3>搜索浮层</h3>
+            <p>毛玻璃浮层，命中分类 / 账户 / 备注 / 金额；支持类型与时间指令，结果即时刷新。</p>
+          </article>
+          <article class="card">
+            <span class="chip c-purple bg-purple-tint"><svg class="text-ink" aria-hidden="true"><use href="#i-calendar" /></svg></span>
+            <h3>日历</h3>
+            <p>支出红、收入绿标注；长按记那一天；左右滑翻月，先出网络再加载账单，翻不到未来月。</p>
+          </article>
+          <article class="card">
+            <span class="chip c-brand bg-brand-tint"><svg class="text-ink" aria-hidden="true"><use href="#i-chart" /></svg></span>
+            <h3>统计与报表</h3>
+            <p>自绘圆环与趋势柱（不引图表库）；明细 / 分类 / 账户三档汇总，点分类能下钻。</p>
+          </article>
+          <article class="card">
+            <span class="chip c-green bg-green-tint"><svg class="text-ink" aria-hidden="true"><use href="#i-target" /></svg></span>
+            <h3>预算与资产</h3>
+            <p>月度预算 + 分类预算；剩余每日可消费；净资产与多账户管理，支持归档。</p>
+          </article>
+          <article class="card">
+            <span class="chip c-blue bg-blue-tint"><svg class="text-ink" aria-hidden="true"><use href="#i-folder" /></svg></span>
+            <h3>账单导入</h3>
+            <p>微信 / 支付宝 CSV、xlsx 账单：逐字符解析 GBK、金额全程整数分，重复导入按指纹去重。</p>
+          </article>
+          <article class="card">
+            <span class="chip c-purple bg-purple-tint"><svg class="text-ink" aria-hidden="true"><use href="#i-bell" /></svg></span>
+            <h3>自动记账</h3>
+            <p>监听支付通知自动入账；三层采集兜底、可一键撤销，附活性诊断页。</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- 下载 -->
+      <section id="download" class="wrap py-8 md:py-12">
+        <div class="panel card p-6 md:p-8">
+          <div class="flex flex-wrap items-baseline gap-x-4 gap-y-2">
+            <h2 class="h2 mb-0">下载 v<span data-version>0.8.26</span></h2>
+            <span class="micro">2026-12-09 · 最低 Android 7.0</span>
+          </div>
+          <div class="mt-4 grid gap-3 sm:grid-cols-3">
+            <a class="card flex items-center justify-between gap-3 hover:no-underline" data-version-href href="https://xiaomao2.ccwu.cc/download/yanxin-v{version}-arm64-v8a-release.apk">
+              <span><b class="block abi-name">arm64-v8a</b><span class="micro">绝大多数安卓手机</span></span>
+              <span class="abi-size font-extrabold text-brand-deep">40.5 MB</span>
+            </a>
+            <a class="card flex items-center justify-between gap-3 hover:no-underline" data-version-href href="https://xiaomao2.ccwu.cc/download/yanxin-v{version}-armeabi-v7a-release.apk">
+              <span><b class="block abi-name">armeabi-v7a</b><span class="micro">32 位老机型</span></span>
+              <span class="abi-size font-extrabold text-brand-deep">35.3 MB</span>
+            </a>
+            <a class="card flex items-center justify-between gap-3 hover:no-underline" data-version-href href="https://xiaomao2.ccwu.cc/download/yanxin-v{version}-x86_64-release.apk">
+              <span><b class="block abi-name">x86_64</b><span class="micro">模拟器 / Intel 设备</span></span>
+              <span class="abi-size font-extrabold text-brand-deep">42.2 MB</span>
+            </a>
+          </div>
+          <p class="micro mt-4">
+            校验：<a href="https://xiaomao2.ccwu.cc/download/SHA256SUMS.txt">SHA256SUMS.txt</a> ·
+            <a href="https://github.com/Xander-299/xiaomao-keeping/releases/tag/v{version}">GitHub Release</a>
+          </p>
+        </div>
+      </section>
+    </main>
+
+
+    <div class="lightbox" data-lightbox hidden>
+      <div class="lightbox-panel" role="dialog" aria-modal="true" aria-label="截图大图">
+        <button class="lightbox-close" type="button" data-lb-close aria-label="关闭">×</button>
+        <button class="lightbox-arrow prev" type="button" data-lb-prev aria-label="上一张">‹</button>
+        <img data-lightbox-img data-shot="home" src="/shots/home-light.jpg" width="540" height="1162" alt="" />
+        <button class="lightbox-arrow next" type="button" data-lb-next aria-label="下一张">›</button>
+        <p class="lightbox-cap" data-lb-cap></p>
+      </div>
+    </div>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <strong class="text-ink">小耄记账</strong>
+        <span>· 版本 <span data-version>0.8.26</span> · © <span data-year>2026</span></span>
+        <span class="sp">
+          <a href="https://github.com/Xander-299/xiaomao-keeping">GitHub</a> ·
+          <a href="https://github.com/Xander-299/xiaomao-keeping/releases">Releases</a> ·
+          <a href="/engineering">工程</a> ·
+          <a href="/about">关于</a>
+        </span>
+      </div>
+    </footer>
+  </body>
+</html>
