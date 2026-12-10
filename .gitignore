@@ -144,3 +144,5 @@ docs/shots/*.html
 /site/node_modules/
 /site/dist/
 /site/src/generated/stats.json
+# wrangler 本地状态
+/.wrangler/

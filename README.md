@@ -9,7 +9,7 @@
 [![Flutter](https://img.shields.io/badge/Flutter-3.47.2-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Android](https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white)](#)
 [![Offline](https://img.shields.io/badge/%E6%95%B0%E6%8D%AE-100%25%20%E6%9C%AC%E5%9C%B0-FFB627)](#-数据边界)
-[![Tests](https://img.shields.io/badge/tests-1127%20passed%20%C2%B7%206%20skipped-2FC98A)](#-质量门禁)
+[![Tests](https://img.shields.io/badge/tests-1128%20passed%20%C2%B7%206%20skipped-2FC98A)](#-质量门禁)
 
 [**🌐 网页版介绍**](https://xiaomao2.ccwu.cc/) ·
 [**⬇ 下载 APK**](https://github.com/Xander-299/xiaomao-keeping/releases/latest) ·
@@ -26,7 +26,7 @@
 
 ## 为什么值得看一眼
 
-这是一个**完整版**的个人记账 App（37 个版本、约 5 万行 Dart），而不是一个 demo。它回答了两个具体问题：
+这是一个**完整版**的个人记账 App（43 个版本、约 4.2 万行 Dart 不含生成代码），而不是一个 demo。它回答了两个具体问题：
 
 1. **默认本地、按需云同步的 App 能做到多完整？** 账单导入、自动记账、统计预算、数据导出全部在本地完成；云同步默认关闭，登录后才按白名单发请求。
 2. **平台能力不可靠时怎么办？** 国产 ROM 上支付通知「不投递 / 只活 26 秒」，于是把自动记账做成三层采集 + 活性诊断，而不是假装一次回调就能成功。
@@ -35,20 +35,20 @@
 
 ## 📱 项目预览
 
-实机截图（Redmi K50 · 浅色主题）。**2026-10-28 起改用 Material 3 皮肤**（旧截图为卡通版，样式已更新，图待重拍）。
+实机截图（Redmi K50 · 浅色主题）。**2026-10-28 起改用 Material 3 皮肤**（截图仍为 v0.8.x，重拍暂缓；新版站点见 <https://xiaomao2.ccwu.cc/>）。
 
 <table>
   <tr>
     <td align="center" width="33%">
-      <img src="docs/shots/home.jpg" width="250" alt="首页：月度支出 hero、本月预算、按天分组流水"><br>
+      <img src="docs/shots/home-light.jpg" width="250" alt="首页：月度支出 hero、本月预算、按天分组流水"><br>
       <sub><b>首页</b><br>月度支出 hero · 预算卡 · 按天分组流水</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/shots/calendar.jpg" width="250" alt="日历：每日收支标注、月结余与日均、选中日账单"><br>
+      <img src="docs/shots/calendar-light.jpg" width="250" alt="日历：每日收支标注、月结余与日均、选中日账单"><br>
       <sub><b>日历</b><br>每日收支标注 · 长按记那一天 · 选中日账单</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/shots/stats.jpg" width="250" alt="统计：分类占比圆环与近 6 个月趋势柱"><br>
+      <img src="docs/shots/stats-light.jpg" width="250" alt="统计：分类占比圆环与近 6 个月趋势柱"><br>
       <sub><b>统计</b><br>分类占比圆环 · 近 6 月趋势（全部自绘）</sub>
     </td>
   </tr>
@@ -177,7 +177,8 @@ android/app/src/main/kotlin/com/teacodeman/yanxin/
 
 tool/    开发工具链（门禁等效 / APK 核验 / 发布 / 设备调试 / 一键装机），见 tool/README.md
 scripts/performance/   真机性能基准脚本（启动 / 内存 CPU / 包体积）
-test/    75 个测试文件，目录与 lib/ 结构镜像
+test/    122 个测试文件，目录与 lib/ 结构镜像
+site/    落地页源码（Vite 多页：产品 / 工程 / 关于，部署见 tool/deploy_site.sh / deploy_pages.sh）
 docs/    spec/（签字的 SPEC）· dev/（走查与环境手册）· handoff/（交接档案）· design/（原型图）· perf/（性能基线报告）
 ```
 
@@ -261,8 +262,8 @@ flutter build apk --release --target-platform android-arm,android-arm64,android-
 | 维度 | 数据 |
 |---|---|
 | 代码量 | Dart **210 个源文件 / 49,767 行**（含 `part`）· Kotlin **16 个文件 / 2,848 行** |
-| 测试 | **117 个测试文件** · 实际展开 **1127 例**（CI 实跑 **1127 passed / 6 skipped**） |
-| 迭代 | **480+ 次提交** · **43 个版本 tag**（`v0.7.1` – `v0.7.17`、`v0.8.1` – `v0.8.26`） |
+| 测试 | **122 个测试文件** · 实际展开 **1128 例**（CI 实跑 **1128 passed / 6 skipped**） |
+| 迭代 | **540+ 次提交** · **43 个版本 tag**（`v0.7.1` – `v0.7.17`、`v0.8.1` – `v0.8.26`） |
 | 验证环境 | MuMu 模拟器 + **Redmi K50 真机**（Android 14 / HyperOS，adb 全包走查）|
 | 性能基线 | 冷启动 **613.8 ms** · 热启动 **82.4 ms** · 常驻 **43.3 MB** · release APK（arm64）**40.4 MB** |
 
