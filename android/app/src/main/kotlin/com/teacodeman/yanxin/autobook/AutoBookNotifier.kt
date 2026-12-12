@@ -58,8 +58,11 @@ object AutoBookNotifier {
         post(
             context,
             count = count,
-            title = "识别到 $count 笔支付通知",
-            text = "打开小耄记账即可自动记入",
+            // ⚠️ 别写成「识别到 N 笔支付通知」（F7.26，2026-12-12）：这里数的是**原生队列的
+            // 原始行数**，微信聊天、公众号推送、余额/收益提醒全都在里面 —— 说成「N 笔支付」
+            // 会让用户以为每一笔都记上了（真机上 37 条通知只有 10 条是交易）。
+            title = "收到 $count 条通知",
+            text = "打开小耄记账自动筛选记账",
             lines = emptyList(),
             batchId = null,
         )

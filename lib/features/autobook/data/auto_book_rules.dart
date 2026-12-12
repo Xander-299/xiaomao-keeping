@@ -1,14 +1,26 @@
-/// 自动记账的解析规则（F7.15 SPEC §3.4 / §3.5）—— **纯函数，全部可单测**。
+/// 自动记账的解析规则（F7.15 SPEC §3.4 / §3.5，**F7.26 改为回执模板匹配**）。
 ///
 /// 输入是 Kotlin 侧落盘的原始通知（或分享文本），输出归一化的 `ParsedRow`
 /// —— 与账单导入**共用同一条入账链路**（`importRows` + 指纹去重）。
 ///
-/// 四层顺序（先命中先赢，与 `category_rules.dart` 同写法，不另发明 DSL）：
+/// 解析顺序（先命中先赢）：
 ///   ⓪ 折叠前缀归一化（`[N条]…` 是**显示层前缀**，剥掉再解析 —— 它**不是**组摘要） →
-///   ① 包名白名单（仅通知；分享文本跳过） → ② 忽略规则（非消费，命中即丢） → ③ 模板规则（方向 + 金额）
+///   ① 包名白名单（仅通知；分享文本跳过） → ② 硬忽略（转账 / 退款 / 月账单…） →
+///   ③ **回执模板**（方向与金额必须来自**同一次匹配**） → ④ 商户名（可空）
 ///
-/// ⚠️ 规则**逐字对着真机通知**校准（样本见 `test/features/autobook/auto_book_real_samples_test.dart`）；
-/// 改关键词前先看那里的真实文案，别按想象写。
+/// ## 为什么改成模板匹配（F7.26，2026-12-12 真机取证）
+///
+/// 旧实现是「**任意位置**出现方向词（支付/付款/消费/支出/到账/收入）+ 任意位置出现数字」。
+/// 真机上被证伪：微信聊天「这个月消费有点猛，光吃饭就 111.11 元」、营销推送
+/// 「消费满 333.33 元立减 20 元」、支付宝「微信支付:您的零钱余额 444.44 元」
+/// 全部被记成账单（10/10 命中）。根因不是「关键词没滤干净」，而是**没有一步在问
+/// 「这段文案是不是一笔交易的凭证」** —— 而「微信支付」这个标题本身就能提供方向词。
+///
+/// 现在：只有**回执句式**命中才入账，金额必须是模板里的捕获组；
+/// 模板之外的文案一律丢弃（宁缺勿错，用户 2026-12-12 签字）。
+///
+/// ⚠️ 规则**逐字对着真机通知**校准（样本见 `test/features/autobook/auto_book_real_samples_test.dart`
+/// 与 `auto_book_false_positive_test.dart`）；改模板前先看那里的真实文案，别按想象写。
 ///
 /// 铁律（与导入链路一致）：金额全程 `yuanToCents` 字符串转分，**禁止浮点**。
 /// 解析不出方向 / 金额 → 返回 null（**丢弃而不误记**）。
@@ -44,13 +56,14 @@ const List<String> kAutoBookSources = <String>[
   'share',
 ];
 
-/// 硬忽略关键词（包含匹配）：命中即丢，**优先于**模板规则（SPEC §3.5）。
+/// 硬忽略关键词（包含匹配）：命中即丢，**优先于**模板匹配。
 ///
 /// 判据：这个词描述的是**另一类交易**（资金调度 / 退款 / 非消费凭证），
 /// 只要出现就不可能是本 App 要记的「消费 / 收入」。
-/// ⚠️ 这张表里的词只要出现就判非消费 —— 所以**只放「必然不是消费」的词**；
-/// 凡是可能搭在真实回执里一起出现的营销词 / 提醒词（`优惠` `立减` `红包` `提醒` `即将` …）
-/// 一律走 [kAutoBookSoftIgnoreKeywords]，见那里的说明与 2026-10-08 真机复盘。
+///
+/// ⚠️ 营销词（`优惠` `立减` `红包` `提醒` …）**不在**这张表里：它们常搭在真实回执上
+/// （「付款成功，优惠 0.50 元」「你有一笔0.01元的支出，领2元小荷包支付红包」），
+/// 由「模板命中」来区分，而不是由单个词一票否决（2026-10-08 真机复盘）。
 const List<String> kAutoBookIgnoreKeywords = <String>[
   '转账',
   '退款',
@@ -60,77 +73,6 @@ const List<String> kAutoBookIgnoreKeywords = <String>[
   '月账单',
   '账单汇总',
   '还款',
-];
-
-/// 条件性忽略词：**只有整条文案看不出是支付时**才丢。
-///
-/// 起因（2026-10-07 走查）：真实支付回执常常长这样 ——
-/// 「付款成功，优惠 0.50 元」「支付成功，立减 2 元」。这些都含营销词，
-/// 但**是真实消费**。原实现把「优惠 / 立减 / 满减」放进硬忽略表 → 这类回执被静默丢弃，
-/// 用户完全无从得知（表现为「自动记账不生效」）。
-///
-/// 第二轮修正（2026-10-08 真机排查 · Redmi K50）：把 `红包` / `提醒` / `领取` / `积分` / `即将`
-/// 也从硬忽略表**降级**到这里 —— 真机上支付宝的付款通知标题就是「交易提醒」，
-/// 正文还带营销尾巴「你有一笔0.01元的支出，领2元小荷包支付红包。」，
-/// 两条都撞硬忽略 → 支付宝付款**一笔都记不上**，且全程静默。
-///
-/// 现在的判定：软忽略词命中 **且** [kAutoBookStrongPaymentKeywords] 一个都不中 → 丢弃。
-/// 宁可多记一笔（用户可整批撤销），也不要静默漏记。
-const List<String> kAutoBookSoftIgnoreKeywords = <String>[
-  '优惠',
-  '立减',
-  '满减',
-  '活动',
-  '红包',
-  '提醒',
-  '领取',
-  '积分',
-  '即将',
-];
-
-/// 强收支词：出现即认定「这是一条支付 / 收款回执」，压过软忽略词。
-///
-/// ⚠️ **不要往里加 `支付` / `付款` 这种宽词** —— 微信支付通知的标题就是「微信支付」，
-/// 加了之后任何微信营销通知（「周末活动，立减 5 元」）都会因为标题里的「支付」被放行并误记。
-/// `支出` / `收入` 是支付宝交易提醒的实际措辞（「你有一笔0.01元的支出」/「…元的收入」），
-/// 必须收进来；收入侧同理补 `已收款` / `成功收款`（`收款到账` 的「到账」已在表内）。
-const List<String> kAutoBookStrongPaymentKeywords = <String>[
-  '支付成功',
-  '成功支付',
-  '付款成功',
-  '成功付款',
-  '已支付',
-  '已付款',
-  '扣款',
-  '消费',
-  '支出',
-  '收入',
-  '到账',
-  '实付',
-  '已收款',
-  '成功收款',
-];
-
-/// 保留关键词：用于确认这是**消费/收入**通知（方向判定也靠它）。
-///
-/// 收入先判（`到账` 类通知常同时含 `支付` 字样，如「收款到账」）。
-const List<String> kAutoBookIncomeKeywords = <String>[
-  '收款到账',
-  '到账',
-  '收款',
-  '收入',
-];
-
-/// 支出侧方向词。`支出` 来自支付宝交易提醒的真实措辞（2026-10-08 真机抓取）。
-const List<String> kAutoBookExpenseKeywords = <String>[
-  '支付成功',
-  '付款成功',
-  '已支付',
-  '扣款',
-  '消费',
-  '支出',
-  '支付',
-  '付款',
 ];
 
 /// Kotlin 侧落盘的一条原始通知。
@@ -181,10 +123,13 @@ class RawNotification {
 
   /// 指纹用的稳定标识（不用系统通知 id —— 它不稳定）。
   ///
-  /// ⚠️ 用**归一化后**的正文：同一条通知的折条数会变（`[2条]…` → `[3条]…`），
-  /// 若指纹带上原始前缀，同一条通知会被算成两笔 → **重复入账**。
+  /// ⚠️ 用**归一化后**的正文（F7.26）：同一句话在「全角逗号 / 半角逗号 / 多一个空格」
+  /// 下是**同一条通知**，真机上已抓到 `. ，` 两种排版造成同笔重复入账。
+  /// 归一化只影响指纹，不改解析用的原文。
   String get externalId => sha1
-      .convert(utf8.encode('$pkg|$title|${_stripFoldPrefix(text)}|${postTimeMs ~/ 1000}'))
+      .convert(utf8.encode(
+        '$pkg|${_fingerprintText(title)}|${_fingerprintText(_stripFoldPrefix(text))}|${postTimeMs ~/ 1000}',
+      ))
       .toString();
 }
 
@@ -210,7 +155,7 @@ class RawShare {
   }
 
   String get externalId => sha1
-      .convert(utf8.encode('share|$text|${postTimeMs ~/ 1000}'))
+      .convert(utf8.encode('share|${_fingerprintText(text)}|${postTimeMs ~/ 1000}'))
       .toString();
 }
 
@@ -221,27 +166,112 @@ int _asInt(Object? v) {
   return 0;
 }
 
-/// 金额提取（多级降级，先命中先赢）——SPEC §3.4。
+/// 一条回执模板：方向 + 「金额在捕获组 1」的正则。
 ///
-/// ⚠️ **顺序即优先级，不能随便调**：真实回执常同时出现多个金额，例如
-/// 「订单金额 13.00元，优惠 1.00元，实付 12.00元」。若直接抓第一个数字，
-/// 记进去的就是**优惠金额** —— 比不记账更糟（用户看到的是错数）。
-/// 所以先用「实付 / 支付 / 付款」类词锚定，再退化为符号 / 裸金额。
-final List<RegExp> _amountPatterns = <RegExp>[
-  // ① 实付类（明确指向实际支出）
-  RegExp(r'(?:实付|实际支付|支付金额|付款金额|扣款金额|支出金额)\D{0,4}?(\d+(?:\.\d{1,2})?)\s*元'),
-  // ② 金额在动作词**之前**（支付宝交易提醒的典型句式：「你有一笔0.01元的支出」）
-  //    ⚠️ 必须排在「裸 N 元」之前：同一条里营销语可能带着更靠前的金额
-  //    （「…0.01元的支出，领2元小荷包支付红包」→ 裸匹配会先抓到营销的 2 元）
-  RegExp(r'(\d+(?:\.\d{1,2})?)\s*元\s*的?\s*(?:支出|消费|收入|付款|支付|收款)'),
-  // ③ 支付动作紧邻的金额
-  RegExp(r'(?:支付|付款|扣款|消费|支出|已付)\D{0,6}?(\d+(?:\.\d{1,2})?)\s*元'),
-  // ④ 货币符号
-  RegExp(r'[¥￥]\s*(\d+(?:\.\d{1,2})?)'),
-  // ⑤ 裸「N 元」/「N.NN」
-  RegExp(r'(\d+(?:\.\d{1,2})?)\s*元'),
-  RegExp(r'(\d+\.\d{2})'),
+/// 设计约束：
+/// - **金额必须长在句式里**（不再退化成「全文找数字」）；
+/// - 方向由模板决定，不再由关键词猜测；
+/// - 顺序 = 优先级：同一段文案里既有「付款成功」又有「实付」时，取真金白银的那个金额。
+class _ReceiptTemplate {
+  const _ReceiptTemplate(this.direction, this.pattern);
+  final String direction;
+  final RegExp pattern;
+}
+
+final List<_ReceiptTemplate> _templates = <_ReceiptTemplate>[
+  // ── 收入（先判：`收款到账` 类文案里也可能出现「支付」）────────────────
+  // 微信「个人收款码到账¥0.01」/「收款到账 100.00元」。
+  // ⚠️ 必须带「收款」二字：`昨日收益到账 0.52 元` 是理财，不是收支（真机误记）。
+  _ReceiptTemplate(
+    'income',
+    RegExp(r'收款(?:码)?到账\s*[¥￥]?\s*(\d+(?:\.\d{1,2})?)'),
+  ),
+  // 支付宝「你已成功收款0.01元（老顾客消费）」
+  _ReceiptTemplate(
+    'income',
+    RegExp(r'(?:已)?成功收款\D{0,4}?(\d+(?:\.\d{1,2})?)\s*元'),
+  ),
+  _ReceiptTemplate(
+    'income',
+    RegExp(r'已收款\D{0,4}?(\d+(?:\.\d{1,2})?)\s*元'),
+  ),
+  // 支付宝「你有一笔88.00元的收入」
+  _ReceiptTemplate(
+    'income',
+    RegExp(r'(\d+(?:\.\d{1,2})?)\s*元\s*的?\s*收入'),
+  ),
+
+  // ── 支出 ────────────────────────────────────────────────────────────
+  // 「订单金额 13.00元，优惠 1.00元，实付 12.00元」→ 取实付（必须排在「付款成功」之前）
+  _ReceiptTemplate(
+    'expense',
+    RegExp(r'(?:实付|实际支付|支付金额|付款金额|扣款金额|支出金额)\D{0,4}?(\d+(?:\.\d{1,2})?)\s*元'),
+  ),
+  // 微信「已支付¥0.10」（无「元」字，靠货币符号）
+  _ReceiptTemplate(
+    'expense',
+    RegExp(r'已支付\s*[¥￥]?\s*(\d+(?:\.\d{1,2})?)'),
+  ),
+  // 「你已成功支付 ¥12.30」/「你已成功支付 12.00元」—— 带不带「元」都认（CI 抓到的）
+  _ReceiptTemplate(
+    'expense',
+    RegExp(r'(?:已)?成功支付\D{0,4}?[¥￥]?(\d+(?:\.\d{1,2})?)\s*元?'),
+  ),
+  // 「支付成功 12.00元」/「付款成功，优惠 0.50元」（营销尾巴不影响）
+  _ReceiptTemplate(
+    'expense',
+    RegExp(r'(?:支付|付款)成功\D{0,6}?(\d+(?:\.\d{1,2})?)\s*元'),
+  ),
+  // 支付宝「你有一笔0.01元的支出」
+  _ReceiptTemplate(
+    'expense',
+    RegExp(r'(\d+(?:\.\d{1,2})?)\s*元\s*的?\s*支出'),
+  ),
+  // 「银行卡扣款 5.00元」
+  _ReceiptTemplate(
+    'expense',
+    RegExp(r'扣款\D{0,6}?(\d+(?:\.\d{1,2})?)\s*元'),
+  ),
+  // 微信「你已成功向星巴克付款 30.00元」（商户名另由 _counterpartyOf 提取）
+  _ReceiptTemplate(
+    'expense',
+    RegExp(r'已(?:成功)?向.{1,24}?付款\s*[¥￥]?\s*(\d+(?:\.\d{1,2})?)'),
+  ),
+  _ReceiptTemplate(
+    'expense',
+    RegExp(r'已付款\D{0,4}?(\d+(?:\.\d{1,2})?)\s*元'),
+  ),
 ];
+
+/// 一次模板命中：方向 + 金额（分）。
+class ReceiptHit {
+  const ReceiptHit({required this.direction, required this.amountCents});
+  final String direction;
+  final int amountCents;
+}
+
+/// 在文案里找**第一条**命中的回执模板；没有则 null。
+///
+/// 刻意公开：`test/features/autobook/` 的回归用例直接断言「哪些句式算回执」，
+/// 比从 `ParsedRow` 反推更清楚。
+ReceiptHit? matchReceipt(String text) {
+  // 千分位先去干净：'1,234.00元' 不能只匹配到 '234.00'
+  final String s = text.replaceAll(',', '');
+  for (final _ReceiptTemplate t in _templates) {
+    final RegExpMatch? m = t.pattern.firstMatch(s);
+    final String? raw = m?.group(1);
+    if (raw == null || raw.isEmpty) continue;
+    int cents;
+    try {
+      cents = yuanToCents(raw);
+    } on FormatException {
+      continue;
+    }
+    if (cents <= 0) continue;
+    return ReceiptHit(direction: t.direction, amountCents: cents);
+  }
+  return null;
+}
 
 /// 商户名提取（顺序即优先级；**允许全部不中** —— 多数通知不含商户名）。
 final List<RegExp> _counterpartyPatterns = <RegExp>[
@@ -259,19 +289,17 @@ ParsedRow? parseNotification(RawNotification n) {
   //    ⚠️ 这里**刻意不再按 `[N条]` 丢弃** —— 取证与理由见 [_foldPrefixPattern]。
   final String text = n.combined;
   if (text.trim().isEmpty) return null;
-  if (_isIgnored(text)) return null; // ② 忽略规则
-  final String? direction = _directionOf(text); // ③ 模板规则
-  if (direction == null) return null;
-  final int? amountCents = _amountCentsOf(text);
-  if (amountCents == null || amountCents <= 0) return null;
+  if (_isHardIgnored(text)) return null; // ② 硬忽略
+  final ReceiptHit? hit = matchReceipt(text); // ③ 回执模板
+  if (hit == null) return null;
 
   final String merchant = _counterpartyOf(text);
   return ParsedRow(
     source: source,
     externalId: n.externalId,
     occurredAt: n.postTimeMs > 0 ? n.postTimeMs : DateTime.now().millisecondsSinceEpoch,
-    amountCents: amountCents,
-    direction: direction,
+    amountCents: hit.amountCents,
+    direction: hit.direction,
     // 商户名提取不到时退化为主通道名（保证流水备注不为空，用户至少能认出是微信还是支付宝）
     counterparty: merchant.isNotEmpty ? merchant : '${kSourceLabel[source]}支付',
     product: '',
@@ -286,11 +314,9 @@ ParsedRow? parseNotification(RawNotification n) {
 ParsedRow? parseSharedText(RawShare share) {
   final String text = share.text;
   if (text.trim().isEmpty) return null;
-  if (_isIgnored(text)) return null;
-  final String? direction = _directionOf(text);
-  if (direction == null) return null;
-  final int? amountCents = _amountCentsOf(text);
-  if (amountCents == null || amountCents <= 0) return null;
+  if (_isHardIgnored(text)) return null;
+  final ReceiptHit? hit = matchReceipt(text);
+  if (hit == null) return null;
   final String merchant = _counterpartyOf(text);
   return ParsedRow(
     source: 'share',
@@ -298,8 +324,8 @@ ParsedRow? parseSharedText(RawShare share) {
     occurredAt: share.postTimeMs > 0
         ? share.postTimeMs
         : DateTime.now().millisecondsSinceEpoch,
-    amountCents: amountCents,
-    direction: direction,
+    amountCents: hit.amountCents,
+    direction: hit.direction,
     counterparty: merchant.isNotEmpty ? merchant : '分享记账',
     product: '',
     method: '',
@@ -311,8 +337,7 @@ ParsedRow? parseSharedText(RawShare share) {
 
 /// 显示层的**折叠前缀**：`[N条]`（MIUI 把同应用的未读通知折叠展示时加在正文最前面）。
 ///
-/// ⚠️⚠️ **它不是「组摘要」** —— 这是 2026-10-08 事故排查（Redmi K50 / HyperOS）的取证结论，
-/// 推翻 F7.15 `e4e53b4` 时的判断：
+/// ⚠️⚠️ **它不是「组摘要」** —— 这是 2026-10-08 事故排查（Redmi K50 / HyperOS）的取证结论：
 ///
 /// | 证据 | 值 | 含义 |
 /// |---|---|---|
@@ -320,9 +345,6 @@ ParsedRow? parseSharedText(RawShare share) {
 /// | `flags` | `0x11`（不含 `FLAG_GROUP_SUMMARY=0x200`） | 系统标志说它不是摘要 |
 /// | `groupKey` | `0|com.tencent.mm|-656511598|…`（**等于自己的 key**） | 压根没进任何分组 |
 /// | `tickerText` | `微信支付: 已支付¥0.03`（**无前缀**） | 前缀是显示层加的，不是原文 |
-///
-/// 当时的反例（`[2条]微信支付: 已支付¥0.01` + `[2条]微信支付: 个人收款码到账¥0.01`）
-/// 被当成了「摘要 + 子通知」，其实那是**两笔不同交易**（一笔支出、一笔收款），各自独立。
 ///
 /// 后果：旧实现 `if (^\[\d+条\] → return null)` 把这唯一载体**静默丢弃** →
 /// 微信支付一笔都记不上（用户报「识别不到微信支付」）。
@@ -336,54 +358,34 @@ final RegExp _foldPrefixPattern = RegExp(r'^\s*\[\d+条\]\s*');
 /// 剥掉显示层折叠前缀（`[3条]微信支付: …` → `微信支付: …`）；无前缀时原样返回。
 String _stripFoldPrefix(String s) => s.replaceFirst(_foldPrefixPattern, '');
 
-bool _isIgnored(String text) {
+bool _isHardIgnored(String text) {
   for (final String k in kAutoBookIgnoreKeywords) {
     if (text.contains(k)) return true;
   }
-  // 软忽略：营销词单独出现才丢；有强支付词（真实回执）则放行
-  var hasSoft = false;
-  for (final String k in kAutoBookSoftIgnoreKeywords) {
-    if (text.contains(k)) {
-      hasSoft = true;
-      break;
-    }
-  }
-  if (hasSoft && !_hasStrongPayment(text)) return true;
   return false;
 }
 
-bool _hasStrongPayment(String text) {
-  for (final String k in kAutoBookStrongPaymentKeywords) {
-    if (text.contains(k)) return true;
-  }
-  return false;
-}
-
-String? _directionOf(String text) {
-  // 先判收入：「到账」类通知常同时含「支付」字样（如「收款到账」）
-  for (final String k in kAutoBookIncomeKeywords) {
-    if (text.contains(k)) return 'income';
-  }
-  for (final String k in kAutoBookExpenseKeywords) {
-    if (text.contains(k)) return 'expense';
-  }
-  return null;
-}
-
-int? _amountCentsOf(String text) {
-  // 千分位先去干净：'1,234.00元' 不能只匹配到 '234.00'
-  final String s = text.replaceAll(',', '');
-  for (final RegExp p in _amountPatterns) {
-    final RegExpMatch? m = p.firstMatch(s);
-    final String? raw = m?.group(1);
-    if (raw == null || raw.isEmpty) continue;
-    try {
-      return yuanToCents(raw);
-    } on FormatException {
-      continue;
-    }
-  }
-  return null;
+/// 指纹归一化（F7.26）：空白 / 全角标点 / 全角数字 → 统一形态。
+///
+/// 起因（真机 2026-12-12）：同一句「这个月消费有点猛，光吃饭就111.11元」在通知里
+/// 出现全角逗号、半角逗号、以及「吃饭就111.11」/「吃饭就 111.11」多种排版 →
+/// `sha1(text)` 各不相同 → 同一笔被记成两三条。
+String _fingerprintText(String s) {
+  final String noSpace = s.replaceAll(RegExp(r'\s+'), '');
+  final String halfWidth = noSpace.replaceAllMapped(
+    RegExp(r'[０-９Ａ-Ｚａ-ｚ]'),
+    (Match m) => String.fromCharCode(m[0]!.codeUnitAt(0) - 0xFEE0),
+  );
+  return halfWidth
+      .replaceAll('，', ',')
+      .replaceAll('。', '.')
+      .replaceAll('：', ':')
+      .replaceAll('；', ';')
+      .replaceAll('！', '!')
+      .replaceAll('？', '?')
+      .replaceAll('（', '(')
+      .replaceAll('）', ')')
+      .replaceAll('、', ',');
 }
 
 String _counterpartyOf(String text) {

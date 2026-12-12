@@ -1,7 +1,10 @@
-/// 自动记账解析规则单测（F7.15 SPEC §3.4 / §3.5）—— 纯函数，零 IO。
+/// 自动记账解析规则单测（F7.15 SPEC §3.4 / §3.5；**F7.26 起改为回执模板匹配**）。
 ///
-/// 覆盖：包名白名单 / 忽略规则（逐词）/ 金额多级降级 / 方向判定 / 商户提取 /
-/// 分享文本路径 / 坏输入不抛异常 / externalId 稳定性。
+/// 覆盖：包名白名单 / 硬忽略（逐词）/ 模板命中与优先级 / 金额 / 方向 / 商户提取 /
+/// 指纹归一化 / 分享文本路径 / 坏输入不抛异常。
+///
+/// ⚠️ 2026-12-12 真机取证后**口径反转**：不再「有方向词 + 有数字就记账」。
+/// 旧用例里「消费 5.00元 → expense」这类断言已删 —— 那是被真机证伪的行为。
 library;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -56,27 +59,16 @@ void main() {
     });
   });
 
-  group('② 忽略规则（逐词验证，忽略优先于模板）', () {
+  group('② 硬忽略（逐词验证，优先于模板）', () {
     for (final String keyword in kAutoBookIgnoreKeywords) {
       test('硬忽略「$keyword」→ 丢弃（即使同时含「支付成功」和金额）', () {
         expect(parseNotification(_wechat('支付成功 12.00元 $keyword')), isNull);
       });
     }
-
-    // 软忽略词**不得**独自否决一条真实回执（2026-10-08 真机排查）：
-    // 支付宝付款通知的标题就是「交易提醒」，正文还带营销尾巴「…红包。」——
-    // 它们原先在硬忽略表里 → 支付宝付款一笔都记不上，且全程静默。
-    for (final String keyword in kAutoBookSoftIgnoreKeywords) {
-      test('软忽略「$keyword」+ 强收支词 → 保留（不得静默漏记）', () {
-        final row = parseNotification(_wechat('支付成功 12.00元 $keyword'));
-        expect(row, isNotNull);
-        expect(row!.amountCents, 1200);
-      });
-    }
   });
 
-  group('②b 软忽略：营销词不误杀真实回执（2026-10-07 走查修复）', () {
-    test('「你已付款成功，优惠 0.50元」→ 保留（原实现硬忽略会静默丢弃）', () {
+  group('③ 回执模板：命中才入账，营销尾巴不影响', () {
+    test('「你已付款成功，优惠 0.50元」→ 保留', () {
       final row = parseNotification(_wechat('你已付款成功，优惠 0.50元'));
       expect(row, isNotNull);
       expect(row!.direction, 'expense');
@@ -90,22 +82,16 @@ void main() {
       expect(parseNotification(_wechat('付款成功，满减 3 元')), isNotNull);
     });
 
-    test('纯营销（无支付回执词）仍丢弃：标题写「微信」避开标题里的「支付」二字', () {
-      expect(
-        parseNotification(_wechat('本周活动，最高立减 5 元', title: '微信')),
-        isNull,
-      );
-    });
-
-    test('硬忽略词不受软忽略改动影响（「即将」仍一票否决）', () {
-      expect(
-        parseNotification(_wechat('你有一张优惠券即将到期', title: '微信')),
-        isNull,
-      );
+    test('模板之外的文案一律丢弃（2026-12-12 反转：口语「消费」不再算回执）', () {
+      expect(parseNotification(_wechat('消费 5.00元')), isNull);
+      expect(parseNotification(_wechat('这个月消费有点猛，光吃饭就 111.11 元', title: '张伟')),
+          isNull);
+      expect(parseNotification(_wechat('微信支付:您的零钱余额 444.44 元')), isNull);
+      expect(parseNotification(_alipay('昨日收益到账 0.55 元')), isNull);
     });
   });
 
-  group('②c 金额优先级：实付 > 优惠（同一条通知里有多个金额时）', () {
+  group('④ 金额优先级：实付 > 优惠（同一条通知里有多个金额时）', () {
     test('「订单金额 13.00元，优惠 1.00元，实付 12.00元」→ 取实付 12.00', () {
       final row = parseNotification(
         _wechat('订单金额 13.00元，优惠 1.00元，实付 12.00元'),
@@ -130,8 +116,8 @@ void main() {
     });
   });
 
-  group('③ 金额 + 方向 + 商户', () {
-    test('「¥12.30」无「元」字也能提', () {
+  group('⑤ 金额 + 方向 + 商户', () {
+    test('「¥12.30」无「元」字也能提（货币符号在模板里）', () {
       final row = parseNotification(_wechat('你已成功支付 ¥12.30'))!;
       expect(row.amountCents, 1230);
       expect(row.direction, 'expense');
@@ -156,19 +142,23 @@ void main() {
       expect(parseNotification(_wechat('已支付 0.00元')), isNull);
     });
 
-    test('方向：收款到账 / 到账 → income', () {
+    test('方向：收款到账 → income', () {
       expect(parseNotification(_wechat('收款到账 100.00元'))!.direction, 'income');
-      expect(parseNotification(_alipay('你有一笔 88.00元 到账'))!.direction, 'income');
     });
 
-    test('方向：支付成功 / 扣款 / 消费 → expense', () {
+    test('方向：你有一笔…元的收入 → income', () {
+      expect(
+        parseNotification(_alipay('你有一笔 88.00元的收入'))!.direction,
+        'income',
+      );
+    });
+
+    test('方向：支付成功 / 扣款 → expense', () {
       expect(parseNotification(_wechat('支付成功 5.00元'))!.direction, 'expense');
       expect(parseNotification(_wechat('银行卡扣款 5.00元'))!.direction, 'expense');
-      expect(parseNotification(_wechat('消费 5.00元'))!.direction, 'expense');
     });
 
-    test('方向判不出来 → 丢弃', () {
-      // ⚠️ title 也要避开关键词：标题多半就是「微信支付」，本身就含「支付」二字
+    test('方向判不出来（且没有模板命中）→ 丢弃', () {
       expect(
         parseNotification(
           _wechat('你的账户有一条新消息 3.00元', title: '微信'),
@@ -193,13 +183,29 @@ void main() {
       final row = parseNotification(_wechat('支付成功 12.00元', at: 1600000000000))!;
       expect(row.occurredAt, 1600000000000);
     });
+  });
 
+  group('⑥ 指纹（F7.26：空白 / 全半角标点归一化）', () {
     test('externalId：同输入稳定、postTime 变则不同', () {
       final a = parseNotification(_wechat('支付成功 12.00元'))!;
       final b = parseNotification(_wechat('支付成功 12.00元'))!;
       final c = parseNotification(_wechat('支付成功 12.00元', at: _t + 1000))!;
       expect(a.externalId, b.externalId);
       expect(a.externalId, isNot(c.externalId));
+    });
+
+    test('全角逗号 / 半角逗号 / 多空格 → 同一个指纹（真机重复入账的成因）', () {
+      final a = _wechat('这个月消费有点猛，光吃饭就111.11元', title: 'In 己');
+      final b = _wechat('这个月消费有点猛,光吃饭就111.11元', title: 'In 己');
+      final c = _wechat('这个月消费有点猛，光吃饭就          111.11元', title: 'In 己');
+      expect(a.externalId, b.externalId);
+      expect(a.externalId, c.externalId);
+    });
+
+    test('折条数变化（[2条] → [3条]）不改变指纹', () {
+      final a = _wechat('微信支付: 已支付¥0.01');
+      final b = _wechat('[3条]微信支付: 已支付¥0.01');
+      expect(a.externalId, b.externalId);
     });
   });
 
@@ -242,6 +248,13 @@ void main() {
     test('忽略规则同样生效', () {
       expect(
         parseSharedText(const RawShare(text: '微信转账 50.00元', postTimeMs: _t)),
+        isNull,
+      );
+    });
+
+    test('不是回执的分享文本 → 丢弃', () {
+      expect(
+        parseSharedText(const RawShare(text: '今天吃饭花了 88 元', postTimeMs: _t)),
         isNull,
       );
     });

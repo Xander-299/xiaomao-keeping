@@ -101,7 +101,7 @@ object AutoBookQueue {
         append(context, json)
     }
 
-    /** 未处理条数（用于「识别到 N 笔」提示）。 */
+    /** 未处理条数（= 队列行数，含非交易通知；通知栏文案据此说「收到 N 条通知」）。 */
     @Synchronized
     fun pendingCount(context: Context): Int {
         val f = queueFile(context)

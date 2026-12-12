@@ -29,7 +29,7 @@ class _LatestBatchBlock extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              '还没有自动记过账。识别到支付通知后，这里会显示笔数与合计 ——'
+              '还没有自动记过账。收到支付通知并识别成功后，这里会显示笔数与合计 ——'
               '若一直为空，先看下面的诊断块卡在哪一层。',
               style: TextStyle(
                 fontSize: 12,
