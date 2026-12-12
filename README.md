@@ -66,16 +66,16 @@
 | **armeabi-v7a** | 32 位 ARM 老机型 | 35.3 MB | [下载][apk-armv7] |
 | **x86_64** | 模拟器 / Intel 设备 | 42.2 MB | [下载][apk-x64] |
 
-- 版本 **0.8.26**（**新手引导改版**：7 页图文下线，换成在真实页面上带着走五步、做对才继续；老用户升级不弹，可「我的 → 新手导览」重跑。另修记一笔页输入法弹起时键盘弹跳；三包同版本、同一把正式签名 `CN=yanxin`）
+- 版本 **0.8.27**（**自动记账修复**：不再把微信/支付宝的普通消息——聊天、营销推送、余额提醒——记成账单；同一笔换个标点也不再记两遍；通知文案改为「收到 N 条通知」。之前多记的条目需手动删除；三包同版本、同一把正式签名 `CN=yanxin`）
   · 最低 **Android 7.0** · 全部包见 [Releases][releases]
 - 按手机架构选一个即可：不确定就选 **arm64-v8a**（近五年的手机都是它）
 - 装好后首次可选「用 1 分钟带你转一圈」，在真实页面上练五步（记一笔 / 删一笔 / 长按日历 / 翻月），随时可跳过；卸载即删除本机数据（开了云同步的话，云端副本可在「我的 → 云同步」注销），想留档请先「我的 → 数据导出」
 
 > ⚠️ 未上架任何应用商店。系统提示「未知来源」时，允许**当前这个文件管理器**安装即可。
 
-[apk-arm64]: https://github.com/Xander-299/xiaomao-keeping/releases/download/v0.8.26/yanxin-v0.8.26-arm64-v8a-release.apk
-[apk-armv7]: https://github.com/Xander-299/xiaomao-keeping/releases/download/v0.8.26/yanxin-v0.8.26-armeabi-v7a-release.apk
-[apk-x64]: https://github.com/Xander-299/xiaomao-keeping/releases/download/v0.8.26/yanxin-v0.8.26-x86_64-release.apk
+[apk-arm64]: https://github.com/Xander-299/xiaomao-keeping/releases/download/v0.8.27/yanxin-v0.8.27-arm64-v8a-release.apk
+[apk-armv7]: https://github.com/Xander-299/xiaomao-keeping/releases/download/v0.8.27/yanxin-v0.8.27-armeabi-v7a-release.apk
+[apk-x64]: https://github.com/Xander-299/xiaomao-keeping/releases/download/v0.8.27/yanxin-v0.8.27-x86_64-release.apk
 [releases]: https://github.com/Xander-299/xiaomao-keeping/releases
 
 ---
@@ -263,7 +263,7 @@ flutter build apk --release --target-platform android-arm,android-arm64,android-
 |---|---|
 | 代码量 | Dart **210 个源文件 / 49,767 行**（含 `part`）· Kotlin **16 个文件 / 2,848 行** |
 | 测试 | **122 个测试文件** · 实际展开 **1128 例**（CI 实跑 **1128 passed / 6 skipped**） |
-| 迭代 | **540+ 次提交** · **43 个版本 tag**（`v0.7.1` – `v0.7.17`、`v0.8.1` – `v0.8.26`） |
+| 迭代 | **552 次提交** · **44 个版本 tag**（`v0.7.1` – `v0.7.17`、`v0.8.1` – `v0.8.27`） |
 | 验证环境 | MuMu 模拟器 + **Redmi K50 真机**（Android 14 / HyperOS，adb 全包走查）|
 | 性能基线 | 冷启动 **613.8 ms** · 热启动 **82.4 ms** · 常驻 **43.3 MB** · release APK（arm64）**40.4 MB** |
 
