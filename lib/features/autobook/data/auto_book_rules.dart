@@ -212,9 +212,10 @@ final List<_ReceiptTemplate> _templates = <_ReceiptTemplate>[
     'expense',
     RegExp(r'已支付\s*[¥￥]?\s*(\d+(?:\.\d{1,2})?)'),
   ),
+  // 「你已成功支付 ¥12.30」/「你已成功支付 12.00元」—— 带不带「元」都认（CI 抓到的）
   _ReceiptTemplate(
     'expense',
-    RegExp(r'(?:已)?成功支付\D{0,4}?(\d+(?:\.\d{1,2})?)\s*元'),
+    RegExp(r'(?:已)?成功支付\D{0,4}?[¥￥]?(\d+(?:\.\d{1,2})?)\s*元?'),
   ),
   // 「支付成功 12.00元」/「付款成功，优惠 0.50元」（营销尾巴不影响）
   _ReceiptTemplate(

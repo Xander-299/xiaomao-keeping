@@ -1,3 +1,5 @@
+// ignore_for_file: avoid_print
+//
 /// 自动记账解析规则的**离线回放器**（诊断工具，不进 App）。
 ///
 /// 为什么需要：本机的 `flutter test` / `dart analyze` 在沙箱里起不来（子进程被拒），
@@ -129,7 +131,7 @@ void _replayFile(String path) {
     if (row != null) {
       final bool looksLikeReceipt = _looksLikeReceipt(n.combined);
       if (!looksLikeReceipt) falsePositives++;
-      print('${row == null ? 'OK  ' : (looksLikeReceipt ? 'OK  ' : 'FAIL')} | '
+      print('${looksLikeReceipt ? 'OK  ' : 'FAIL'} | '
           '${n.pkg == wx ? '微信' : '支付宝'} | 标题：《${n.title}》 正文：《${n.text}》 '
           '${n.bigText.isNotEmpty ? '大文本：《${n.bigText}》 ' : ''}'
           '| $got${looksLikeReceipt ? '' : ' ← 看着不像回执'}');

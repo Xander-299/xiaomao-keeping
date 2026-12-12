@@ -111,7 +111,7 @@ void main() {
     });
 
     test('折叠条数变化不影响指纹', () {
-      final RawNotification a = _wx('微信支付', '已支付¥0.01');
+      final RawNotification a = _wx('微信支付', '[2条]微信支付: 已支付¥0.01');
       final RawNotification b = _wx('微信支付', '[9条]微信支付: 已支付¥0.01');
       expect(a.externalId, b.externalId);
     });
